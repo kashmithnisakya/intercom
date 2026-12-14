@@ -1,2 +1,25 @@
 [project]
-name = "partyline"
+name = "intercom"
+exclude = ["vendor/*"]
+
+[packages]
+pgstore = { path = "vendor/pgstore" }
+
+[store]
+plugin = "pgstore"
+
+[store.pgstore]
+schema = "intercom"
+
+[npm."eco/web"]
+private = true
+type = "module"
+
+[npm."eco/web".dependencies]
+react = "^19.1.0"
+react-dom = "^19.1.0"
+react-router-dom = "^7.6.0"
+
+[npm."eco/web".devDependencies]
+"@vitejs/plugin-react" = "^5.0.0"
+vite = "^7.1.0"

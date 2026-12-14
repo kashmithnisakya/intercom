@@ -1,0 +1,305 @@
+impl held(v: any) -> bool {
+    return v is not None and v is not JsNull;
+}
+
+impl tell(mesh: Mesh) {
+    changed = mesh.changed;
+    if changed is not None {
+        changed();
+    }
+}
+
+impl note_to(mesh: Mesh, peer: str, note: dict[str, any]) {
+    if mesh.line == "" {
+        return;
+    }
+    mesh.out.append([mesh.line, peer, JSON.stringify(note)]);
+    if not mesh.busy {
+        asyncio.create_task(pump(mesh));
+    }
+}
+
+impl pump(mesh: Mesh) {
+    mesh.busy = True;
+    try {
+        while mesh.out {
+            item = mesh.out[0];
+            mesh.out = mesh.out[1:];
+            try {
+                await call_signal(item[0], item[1], item[2]);
+            } except RemoteError as err {
+                console.warn("intercom: a connection note was not passed on", err.detail);
+            }
+        }
+    } finally {
+        mesh.busy = False;
+    }
+}
+
+impl track_of(mesh: Mesh, kind: str) -> any {
+    if not held(mesh.local) {
+        return JsNull;
+    }
+    tracks: any = mesh.local.getAudioTracks() if kind == "audio" else mesh.local.getVideoTracks();
+    count: int = tracks.length;
+    return tracks[0] if count > 0 else JsNull;
+}
+
+impl ring_up(mesh: Mesh, link: Link, again: bool) {
+    pc: any = link.pc;
+    try {
+        if again {
+            pc.restartIce();
+        }
+        await pc.setLocalDescription();
+        note_to(mesh, link.peer, {"description": pc.localDescription, "cam": mesh.cam});
+    } except Exception as err {
+        console.warn("intercom: an offer failed", err);
+    }
+}
+
+impl link_to(mesh: Mesh, peer: str) -> Link {
+    had = mesh.links.get(peer);
+    if had is not None {
+        return had;
+    }
+    pc: any = new(RTCPeerConnection, {"iceServers": JSON.parse(mesh.ice)});
+    link = Link(peer=peer, pc=pc, caller=mesh.me < peer);
+    mesh.links[peer] = link;
+
+    def on_candidate(e: any) {
+        if held(e.candidate) {
+            note_to(mesh, peer, {"candidate": e.candidate});
+        }
+    }
+
+    def on_track(e: any) {
+        if e.track.kind == "audio" {
+            link.heard = new(MediaStream, [e.track]);
+        } else {
+            link.seen = new(MediaStream, [e.track]);
+        }
+        tell(mesh);
+    }
+
+    def on_state {
+        link.state = pc.connectionState;
+        if link.state == "failed" {
+            if link.caller {
+                asyncio.create_task(ring_up(mesh, link, True));
+            } else {
+                note_to(mesh, peer, {"again": True});
+            }
+        }
+        tell(mesh);
+    }
+
+    pc.onicecandidate = on_candidate;
+    pc.ontrack = on_track;
+    pc.onconnectionstatechange = on_state;
+    if link.caller {
+        mic: any = track_of(mesh, "audio");
+        cam: any = track_of(mesh, "video");
+        voice: any = pc.addTransceiver(mic if held(mic) else "audio", {"direction": "sendrecv"});
+        sight: any = pc.addTransceiver(cam if held(cam) else "video", {"direction": "sendrecv"});
+        link.voice = voice.sender;
+        link.sight = sight.sender;
+        asyncio.create_task(ring_up(mesh, link, False));
+    }
+    return link;
+}
+
+impl drop(mesh: Mesh, peer: str) {
+    link = mesh.links.get(peer);
+    if link is not None {
+        link.pc.close();
+        del mesh.links[peer];
+    }
+}
+
+impl sync(mesh: Mesh, peers: list[str]) {
+    for p in peers {
+        if p != mesh.me {
+            link_to(mesh, p);
+        }
+    }
+    for p in list(mesh.links.keys()) {
+        if p not in peers {
+            drop(mesh, p);
+        }
+    }
+    tell(mesh);
+}
+
+impl settle(link: Link) {
+    waiting = link.early;
+    link.early = [];
+    for c in waiting {
+        await link.pc.addIceCandidate(c);
+    }
+}
+
+impl answer(mesh: Mesh, link: Link, desc: any) {
+    pc: any = link.pc;
+    await pc.setRemoteDescription(desc);
+    parts: any = pc.getTransceivers();
+    count: int = parts.length;
+    for i in range(count) {
+        part: any = parts[i];
+        kind: str = part.receiver.track.kind;
+        if kind == "audio" and not held(link.voice) {
+            link.voice = part.sender;
+            part.direction = "sendrecv";
+            await part.sender.replaceTrack(track_of(mesh, "audio"));
+        } elif kind == "video" and not held(link.sight) {
+            link.sight = part.sender;
+            part.direction = "sendrecv";
+            await part.sender.replaceTrack(track_of(mesh, "video"));
+        }
+    }
+    await settle(link);
+    await pc.setLocalDescription();
+    note_to(mesh, link.peer, {"description": pc.localDescription, "cam": mesh.cam});
+}
+
+impl hear(mesh: Mesh, sender: str, payload: str) {
+    link = link_to(mesh, sender);
+    pc: any = link.pc;
+    note: any = JSON.parse(payload);
+    desc: any = getattr(note, "description", None);
+    cand: any = getattr(note, "candidate", None);
+    cam: any = getattr(note, "cam", None);
+    again: any = getattr(note, "again", None);
+    try {
+        if cam is not None and cam is not JsNull {
+            link.cam = True if cam else False;
+            tell(mesh);
+        }
+        if held(desc) {
+            if desc.type == "offer" {
+                if link.caller {
+                    console.warn("intercom: an offer came from the side that answers", sender);
+                    return;
+                }
+                await answer(mesh, link, desc);
+            } else {
+                await pc.setRemoteDescription(desc);
+                await settle(link);
+            }
+        } elif held(cand) {
+            if held(pc.remoteDescription) {
+                await pc.addIceCandidate(cand);
+            } else {
+                link.early.append(cand);
+            }
+        } elif held(again) and link.caller {
+            await ring_up(mesh, link, True);
+        }
+    } except Exception as err {
+        console.warn("intercom: a connection note failed", err);
+    }
+}
+
+impl stop(mesh: Mesh) {
+    for p in list(mesh.links.keys()) {
+        drop(mesh, p);
+    }
+    if held(mesh.local) {
+        tracks: any = mesh.local.getTracks();
+        count: int = tracks.length;
+        for i in range(count) {
+            tracks[i].stop();
+        }
+    }
+    mesh.local = None;
+    mesh.line = "";
+    mesh.mic = True;
+    mesh.cam = False;
+    mesh.ready = False;
+    mesh.out = [];
+}
+
+impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
+    stop(mesh);
+    mesh.line = line;
+    mesh.me = me;
+    mesh.ice = ice;
+    mesh.problem = "";
+    try {
+        mesh.local = await navigator.mediaDevices.getUserMedia({"audio": True, "video": video});
+        mesh.mic = True;
+        mesh.cam = video;
+        return "";
+    } except Exception as err {
+        console.debug("intercom: the first try at the microphone failed", err);
+    }
+    try {
+        mesh.local = await navigator.mediaDevices.getUserMedia({"audio": True});
+        mesh.mic = True;
+        mesh.cam = False;
+        mesh.problem = "The camera could not be opened, so this is voice only." if video else "";
+    } except Exception as err {
+        console.debug("intercom: no microphone", err);
+        mesh.local = None;
+        mesh.mic = False;
+        mesh.cam = False;
+        mesh.problem = "No microphone could be opened, so you are listening only.";
+    }
+    return mesh.problem;
+}
+
+impl set_mic(mesh: Mesh, on: bool) {
+    if held(mesh.local) {
+        tracks: any = mesh.local.getAudioTracks();
+        count: int = tracks.length;
+        for i in range(count) {
+            tracks[i].enabled = on;
+        }
+        mesh.mic = on and count > 0;
+    }
+    tell(mesh);
+}
+
+impl camera_on(mesh: Mesh) -> str {
+    try {
+        got: any = await navigator.mediaDevices.getUserMedia({"video": True});
+        track: any = got.getVideoTracks()[0];
+        if not held(mesh.local) {
+            mesh.local = new(MediaStream);
+        }
+        mesh.local.addTrack(track);
+        mesh.cam = True;
+        for link in mesh.links.values() {
+            if held(link.sight) {
+                link.sight.replaceTrack(track);
+            }
+            note_to(mesh, link.peer, {"cam": True});
+        }
+    } except Exception as err {
+        console.debug("intercom: no camera", err);
+        tell(mesh);
+        return "The camera could not be opened.";
+    }
+    tell(mesh);
+    return "";
+}
+
+impl camera_off(mesh: Mesh) {
+    if held(mesh.local) {
+        tracks: any = mesh.local.getVideoTracks();
+        count: int = tracks.length;
+        for i in range(count) {
+            t: any = tracks[i];
+            t.stop();
+            mesh.local.removeTrack(t);
+        }
+    }
+    mesh.cam = False;
+    for link in mesh.links.values() {
+        if held(link.sight) {
+            link.sight.replaceTrack(JsNull);
+        }
+        note_to(mesh, link.peer, {"cam": False});
+    }
+    tell(mesh);
+}

@@ -1,0 +1,164 @@
+"""What a page knows of the line: its people, lines, what was said, calls and rings, folded in signal by signal."""
+
+obj Desk {
+    has me: str = "",
+        people: dict[str, Person] = {},
+        lines: dict[str, Line] = {},
+        said: dict[str, list[Entry]] = {},
+        calls: dict[str, Call] = {},
+        rings: list[Call] = [],
+        typing: dict[str, dict[str, float]] = {},
+        digest: Digest | None = None,
+        ice: str = "[]",
+        skew: float = 0.0;
+
+    def absorb(h: Hello, now: float);
+
+    def person(handle: str) -> Person;
+
+    def myself -> Person;
+
+    def peer(l: Line) -> str;
+
+    def title(l: Line) -> str;
+
+    def unread(l: Line) -> int;
+
+    def unread_all -> int;
+
+    def ordered(kind: str) -> list[Line];
+
+    def direct_with(handle: str) -> Line | None;
+
+    def keep(more: list[Entry], line: str);
+
+    def whole(line: str) -> bool;
+
+    def earliest(line: str) -> int;
+
+    def typers(line: str, now: float) -> list[str];
+
+    def in_call -> str;
+
+    def take_post(sig: Signal, e: Entry) -> str;
+
+    def take_call(c: Call) -> str;
+
+    def take(sig: Signal, now: float) -> str;
+
+    def lapse(now: float) -> bool;
+
+    def mend(line: str, fresh: list[Entry]);
+
+    def clear;
+}
+
+def a_desk -> Desk;
+
+test "a desk takes in the hello" {
+    d = a_desk();
+    assert d.me == "amy" and d.skew == 10.0;
+    assert d.unread(d.lines["L1"]) == 2 and d.unread_all() == 2;
+    assert d.title(d.lines["D1"]) == "Bob" and d.title(d.lines["L1"]) == "lobby";
+    assert [l.id for l in d.ordered("channel")] == ["L1"];
+    found = d.direct_with("bob");
+    assert found is not None and found.id == "D1";
+    assert d.person("nobody").name == "nobody";
+}
+
+test "posts count as unread, are kept in order, and say how loud they are" {
+    d = a_desk();
+    d.keep([Entry(seq=2, line="L1", author="bob", text="two", at=2.0)], "L1");
+    said = d.take(
+        Signal(
+            kind="post", line="L1", post=Entry(seq=4, line="L1", author="bob", text="hi", at=5.0)
+        ),
+        0.0,
+    );
+    assert said == "post" and d.lines["L1"].total == 4 and d.unread(d.lines["L1"]) == 3;
+    assert [e.seq for e in d.said["L1"]] == [2, 4];
+    d.keep([Entry(seq=1, line="L1", author="amy", text="one", at=1.0)], "L1");
+    assert [e.seq for e in d.said["L1"]] == [1, 2, 4] and d.whole("L1") and d.earliest("L1") == 1;
+    loud = Signal(
+        kind="post", line="L1", post=Entry(seq=5, line="L1", author="bob", text="@amy", at=6.0)
+    );
+    assert d.take(loud, 0.0) == "direct";
+    held = Signal(
+        kind="post",
+        line="D1",
+        quiet=True,
+        post=Entry(seq=1, line="D1", author="bob", text="x", at=7.0),
+    );
+    assert d.take(held, 0.0) == "quiet";
+    mine = Signal(
+        kind="post", line="L1", post=Entry(seq=6, line="L1", author="amy", text="me", at=8.0)
+    );
+    assert d.take(mine, 0.0) == "mine" and d.unread(d.lines["L1"]) == 0;
+    lost = Signal(
+        kind="post", line="ZZ", post=Entry(seq=1, line="ZZ", author="bob", text="?", at=9.0)
+    );
+    assert d.take(lost, 0.0) == "unknown";
+}
+
+test "calls, rings and members follow their signals" {
+    d = a_desk();
+    ring = Call(line="D1", starter="bob", peers=["bob"]);
+    assert d.take(Signal(kind="ring", line="D1", sender="bob", call=ring), 0.0) == "ring";
+    assert len(d.rings) == 1 and d.in_call() == "";
+    d.take(Signal(kind="call", line="D1", call=ring), 0.0);
+    assert len(d.rings) == 1 and "D1" in d.calls;
+    d.take(
+        Signal(kind="call", line="D1", call=Call(line="D1", starter="bob", peers=["bob", "amy"])),
+        0.0,
+    );
+    assert d.in_call() == "D1" and d.rings == [];
+    d.take(Signal(kind="call", line="D1", call=Call(line="D1", peers=[], live=False)), 0.0);
+    assert d.in_call() == "" and "D1" not in d.calls;
+    over = Entry(seq=1, line="D1", author="bob", text="The call ended.", at=9.0, kind="callend");
+    assert d.take(Signal(kind="post", line="D1", post=over), 0.0) == "quiet";
+    assert d.unread(d.lines["D1"]) == 0;
+    d.take(Signal(kind="join", line="L1", sender="cy"), 0.0);
+    assert d.lines["L1"].members == ["amy", "bob", "cy"];
+    d.take(Signal(kind="leave", line="L1", sender="cy"), 0.0);
+    assert d.lines["L1"].members == ["amy", "bob"];
+    d.take(Signal(kind="typing", line="L1", sender="bob"), 100.0);
+    assert d.typers("L1", 101.0) == ["bob"] and d.typers("L1", 105.0) == [];
+    assert d.take(Signal(kind="leave", line="L1", sender="amy"), 0.0) == "left"
+        and "L1" not in d.lines;
+}
+
+test "states run out on the page too, a gap in what was kept is mended, and a desk can be cleared" {
+    d = a_desk();
+    d.people["bob"].state = "lunch";
+    d.people["bob"].until = 50.0;
+    assert not d.lapse(40.0) and d.people["bob"].state == "lunch";
+    assert not d.lapse(60.0) and d.people["bob"].state == "in" and d.people["bob"].until == 0.0;
+    d.people["amy"].state = "focus";
+    d.people["amy"].until = 50.0;
+    assert d.lapse(60.0) and d.people["amy"].state == "focus";
+    d.keep(
+        [
+            Entry(seq=1, line="L1", author="bob", text="one", at=1.0),
+            Entry(seq=2, line="L1", author="bob", text="two", at=2.0),
+        ],
+        "L1",
+    );
+    d.mend(
+        "L1",
+        [
+            Entry(seq=2, line="L1", author="bob", text="two", at=2.0),
+            Entry(seq=3, line="L1", author="bob", text="three", at=3.0),
+        ],
+    );
+    assert [e.seq for e in d.said["L1"]] == [1, 2, 3];
+    d.mend(
+        "L1",
+        [
+            Entry(seq=9, line="L1", author="bob", text="nine", at=9.0),
+            Entry(seq=10, line="L1", author="bob", text="ten", at=10.0),
+        ],
+    );
+    assert [e.seq for e in d.said["L1"]] == [9, 10];
+    d.clear();
+    assert d.me == "" and d.lines == {} and d.said == {} and d.digest is None;
+}

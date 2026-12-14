@@ -1,2 +1,6 @@
 .jac/
 dist/
+eco/jac/
+/eco/web/package.json
+/eco/web/package-lock.json
+/eco/web/node_modules/
