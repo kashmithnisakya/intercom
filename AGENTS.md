@@ -1,0 +1,86 @@
+# Working on Intercom
+
+Notes for a coding agent (or a person) changing this repository. The README says what the app is and how to run it; this file says how to change it without breaking it.
+
+## Commits and pull requests
+
+- **No AI attribution.** Do not add `Co-Authored-By: Claude ...` or any other assistant trailer to a commit, and do not add "Generated with ..." lines to a pull request. Commits are authored by the person whose git identity made them, and nothing else.
+- Say why in the commit message. The source carries no comments, so the message is where the reason lives.
+- Keep commits small. Do not commit `.jac/`, `dist/`, `eco/jac/` or `eco/web/node_modules/`. Do commit `jac.lock`.
+- Commit or push only when asked.
+
+## Commands
+
+```sh
+neojac --version             # neojac updates itself on a build or install: check before blaming a change
+neojac install               # the vendored store plugin and the page's npm packages
+neojac check intercom        # the server (space: api)
+neojac check --space site    # the page (space: site)
+neojac test                  # rules.jac and desk.jac
+neojac fmt --fix .           # format, and move bodies into impl/
+neojac run intercom          # build and serve; needs DATABASE_URL (see README)
+```
+
+Run all four of `fmt --fix`, both checks and `test` before a commit. A change to the page also needs a run in a real browser (see [Testing](#testing)): the checker does not catch everything, for example an attribute read on a value that may be `None`.
+
+## Layout
+
+| Path | What is there |
+|---|---|
+| `archwire.jac` | The layers, the two spaces (`api`, `site`), the app, and every dependency between modules |
+| `model.jac`, `rules.jac`, `desk.jac` | Shared by server and page: the shapes that cross, the whereabouts rules, the page's store. Pure, and the only modules with tests |
+| `core/` | The kept graph (`book`), the in-memory hub of listeners and live calls (`hub`), posting and signalling (`relay`) |
+| `svc/` | The endpoints a page calls: `people`, `lines`, `calls`, `feed` |
+| `pages/index.jac` | The one page: state, the feed loop, every action |
+| `ui/` | The parts the page is drawn with. `mesh` is the call wiring |
+| `styles/site.css` | All the styling. Colours are variables at the top; each whereabouts state has one |
+| `vendor/pgstore/` | The PostgreSQL store plugin, copied in. See below |
+
+A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
+
+## Rules of the language that bite
+
+- Every module opens with a docstring whose first paragraph is at most 120 characters. No comments and no other docstrings: `fmt --fix` deletes them.
+- The top level of a module is declarations only. Write bodies inline if you like; `neojac fmt --fix .` moves them to the `impl/` annex.
+- **Project modules never import each other.** A dependency is a wire in `archwire.jac`: `a ++> b { Name }`. A wired name that is not used is an error, and so is an edge rule that admits no wire. Names from packages (`stdjac`, `@jac/runtime`, `js`, Python's standard library on the server) are imported normally.
+- Reserved words cannot be names, even as locals or parameters: `by`, `here`, `entry`, `exit`, `root`, `default`, `flow`, `wait`, `skip`, `report`, `visit`, `test`, `from`, `type`, `set`, `any`, `init`. After a `.` they are fine (`desc.type`).
+- A local has one type. Lambdas are typed and braced. Tuple unpacking needs parentheses.
+- `neojac docs <word>` and `neojac skills <name>` print the toolchain's own documentation. Use them before guessing.
+
+## Server rules
+
+- **Validate before changing the graph.** An endpoint that raises after it has changed the graph is rolled back, and calls in flight are run again. Raise `RemoteRejected(detail=...)` first, change things after.
+- Each call runs on its own thread and globals are shared. The hub's state is guarded by its lock; keep it that way.
+- The hub (who is listening, which calls are live) is memory only. Do not add anything that assumes two instances can see each other.
+- Whether a person is reachable is decided by `rules.reachable(state, until, now)`, always with the current time, because a state ends by itself. Posts to someone unreachable are sent with `quiet=True`, and they are not rung. Any new kind of notification must follow the same rule.
+- A direct line must stay reachable only through its two members' `Sits` edges. Never connect one to the shared root.
+
+## Page rules
+
+- What the page knows lives in the `Desk` object (a module global), not in component state. After changing it, call `bump()` to redraw. Two `state = state + [x]` updates in one tick lose one, which is why.
+- Everything the feed delivers goes through `Desk.take`, which says what happened. Put new signal handling there and test it in `desk.jac`.
+- Times shown are the server's: use `clock()` (the page's time plus `desk.skew`), not `now_s()` alone.
+- JavaScript values are held as `any`. JavaScript's `null` is `JsNull` (from `js`), not `None`; test for both.
+
+## The call wiring (`ui/mesh.jac`)
+
+This shape was arrived at by tracing failures in Chrome. Keep these invariants:
+
+- **One side offers.** For each pair, the person whose handle sorts first (`link.caller`) makes every offer, including ICE restarts. The other side only answers, and asks for a restart with an `again` note. Do not add `onnegotiationneeded` handling or offers from both sides: simultaneous offers left links of a three-person call stuck gathering candidates.
+- **Two fixed lines per connection,** voice and picture, created with the first offer. The camera turns on and off with `replaceTrack` and a `cam` note to the peer. Nothing renegotiates.
+- **No data channel.** One was used to keep peers without a microphone connected; under simultaneous offers Chrome failed to start it or rejected it, which caused endless renegotiation.
+- **Sound and picture play in separate elements.** A combined stream whose picture has no frames never starts playing, so a person without a camera would be silent.
+- Connection notes are sent one at a time, in order (`pump`), and candidates that arrive before the remote description are held (`link.early`).
+
+## Testing
+
+- Unit tests live in `rules.jac` and `desk.jac`. Add a test with any change to either.
+- For the page, run the app against the compose database and drive it with `neojac browse`, one `--session` per person. Read `errors` and `console` after each step.
+- Plain headless Chrome has no microphone or camera, so calls fall back to listening only. To test real media, open the sessions with `--chrome <wrapper>`, where the wrapper runs neojac's `chrome-headless-shell` with `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
+- Test calls with three people, not two. The failures found so far only showed with three.
+- Use the compose database on `127.0.0.1:54329` for tests, and nothing else on the machine. `docker compose down -v` resets it.
+- Stop what you start: the server, the browser sessions, the database container.
+
+## The vendored plugin
+
+`vendor/pgstore/` is a copy of someone else's work. `vendor/pgstore/VENDORED.md` records where it came from and exactly what differs. Do not change its code. If a file there must change, add the change to that record in the same commit.
