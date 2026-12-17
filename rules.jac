@@ -24,6 +24,18 @@ def line_slug(name: str) -> str;
 
 def pieces(text: str) -> list[str];
 
+def left_of(since: float, until: float, now: float) -> float;
+
+def spread(spots: list[float], gap: float) -> list[float];
+
+def jumbo(text: str) -> bool;
+
+def handle_from(name: str) -> str;
+
+def handle_ok(handle: str) -> bool;
+
+def initials(name: str) -> str;
+
 test "a state runs out at its time" {
     assert effective("lunch", 100.0, 50.0) == "lunch";
     assert effective("lunch", 100.0, 100.0) == "in";
@@ -68,6 +80,40 @@ test "keys, hues and slugs are stable" {
     assert direct_key("amy", "bo") == "amy|bo";
     assert hue_of("amy") == hue_of("amy");
     assert 0 <= hue_of("someone.else") < 360;
+    assert len({hue_of(h) for h in ["maya", "ravi", "lena", "ines", "omar", "priya"]}) == 6;
     assert line_slug("  Design Review!! ") == "design-review";
     assert line_slug("--ops__team--") == "ops-team";
+}
+
+test "what is left of a state runs from one to nothing" {
+    assert left_of(0.0, 100.0, 25.0) == 0.75;
+    assert left_of(0.0, 100.0, 200.0) == 0.0;
+    assert left_of(50.0, 100.0, 10.0) == 1.0;
+    assert left_of(0.0, 0.0, 10.0) == 0.0;
+}
+
+test "marks on a track are spread so none covers another" {
+    assert spread([0.5, 0.1], 0.25) == [0.1, 0.5];
+    assert spread([0.5, 0.5], 0.25) == [0.5, 0.75];
+    assert spread([1.0, 1.0, 1.0], 0.25) == [0.5, 0.75, 1.0];
+    assert spread([], 0.25) == [];
+}
+
+test "a message of a few emoji is shown large, and words are not" {
+    assert jumbo("\U0001F389") and jumbo(" \U0001F44D\U0001F3FD ");
+    assert not jumbo("ok") and not jumbo("\U0001F389 done") and not jumbo("");
+    assert not jumbo("\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389");
+}
+
+test "a handle is offered from a name, and checked" {
+    assert handle_from("Maya Chen") == "maya.chen";
+    assert handle_from("  Zoe  O'Neil ") == "zoe.oneil";
+    assert handle_from("!!") == "";
+    assert handle_ok("maya.chen") and not handle_ok("bo") and not handle_ok("Maya");
+    assert not handle_ok("a b c");
+}
+
+test "initials are the first and last names'" {
+    assert initials("Maya Chen") == "MC" and initials("ravi") == "R";
+    assert initials("Ana de la Cruz") == "AC" and initials("") == "?";
 }

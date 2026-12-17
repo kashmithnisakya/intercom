@@ -117,6 +117,15 @@ impl drop(mesh: Mesh, peer: str) {
     }
 }
 
+impl claim(mesh: Mesh, peers: list[str]) {
+    note_to(mesh, mesh.me, {"moved": mesh.tag});
+    for p in peers {
+        if p != mesh.me {
+            note_to(mesh, p, {"fresh": True});
+        }
+    }
+}
+
 impl sync(mesh: Mesh, peers: list[str]) {
     for p in peers {
         if p != mesh.me {
@@ -163,9 +172,23 @@ impl answer(mesh: Mesh, link: Link, desc: any) {
 }
 
 impl hear(mesh: Mesh, sender: str, payload: str) {
+    note: any = JSON.parse(payload);
+    if sender == mesh.me {
+        moved: any = getattr(note, "moved", None);
+        if held(moved) and moved != mesh.tag {
+            stop(mesh);
+            tell(mesh);
+        }
+        return;
+    }
+    if held(getattr(note, "fresh", None)) {
+        drop(mesh, sender);
+        link_to(mesh, sender);
+        tell(mesh);
+        return;
+    }
     link = link_to(mesh, sender);
     pc: any = link.pc;
-    note: any = JSON.parse(payload);
     desc: any = getattr(note, "description", None);
     cand: any = getattr(note, "candidate", None);
     cam: any = getattr(note, "cam", None);
@@ -200,17 +223,22 @@ impl hear(mesh: Mesh, sender: str, payload: str) {
     }
 }
 
+impl release(stream: any) {
+    if not held(stream) {
+        return;
+    }
+    tracks: any = stream.getTracks();
+    count: int = tracks.length;
+    for i in range(count) {
+        tracks[i].stop();
+    }
+}
+
 impl stop(mesh: Mesh) {
     for p in list(mesh.links.keys()) {
         drop(mesh, p);
     }
-    if held(mesh.local) {
-        tracks: any = mesh.local.getTracks();
-        count: int = tracks.length;
-        for i in range(count) {
-            tracks[i].stop();
-        }
-    }
+    release(mesh.local);
     mesh.local = None;
     mesh.line = "";
     mesh.mic = True;
@@ -223,10 +251,16 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
     stop(mesh);
     mesh.line = line;
     mesh.me = me;
+    mesh.tag = str(Math.random());
     mesh.ice = ice;
     mesh.problem = "";
     try {
-        mesh.local = await navigator.mediaDevices.getUserMedia({"audio": True, "video": video});
+        both: any = await navigator.mediaDevices.getUserMedia({"audio": True, "video": video});
+        if mesh.line != line {
+            release(both);
+            return "";
+        }
+        mesh.local = both;
         mesh.mic = True;
         mesh.cam = video;
         return "";
@@ -234,12 +268,20 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
         console.debug("intercom: the first try at the microphone failed", err);
     }
     try {
-        mesh.local = await navigator.mediaDevices.getUserMedia({"audio": True});
+        voice: any = await navigator.mediaDevices.getUserMedia({"audio": True});
+        if mesh.line != line {
+            release(voice);
+            return "";
+        }
+        mesh.local = voice;
         mesh.mic = True;
         mesh.cam = False;
         mesh.problem = "The camera could not be opened, so this is voice only." if video else "";
     } except Exception as err {
         console.debug("intercom: no microphone", err);
+        if mesh.line != line {
+            return "";
+        }
         mesh.local = None;
         mesh.mic = False;
         mesh.cam = False;
@@ -262,7 +304,12 @@ impl set_mic(mesh: Mesh, on: bool) {
 
 impl camera_on(mesh: Mesh) -> str {
     try {
+        line = mesh.line;
         got: any = await navigator.mediaDevices.getUserMedia({"video": True});
+        if mesh.line != line {
+            release(got);
+            return "";
+        }
         track: any = got.getVideoTracks()[0];
         if not held(mesh.local) {
             mesh.local = new(MediaStream);
@@ -302,4 +349,28 @@ impl camera_off(mesh: Mesh) {
         note_to(mesh, link.peer, {"cam": False});
     }
     tell(mesh);
+}
+
+impl loud(mesh: Mesh, peer: str) -> float {
+    link = mesh.links.get(peer);
+    if link is None {
+        return 0.0;
+    }
+    top = 0.0;
+    parts: any = link.pc.getReceivers();
+    count: int = parts.length;
+    for i in range(count) {
+        if parts[i].track.kind != "audio" {
+            continue;
+        }
+        heard: any = parts[i].getSynchronizationSources();
+        many: int = heard.length;
+        for n in range(many) {
+            level: any = heard[n].audioLevel;
+            if level {
+                top = max(top, float(level));
+            }
+        }
+    }
+    return top;
 }

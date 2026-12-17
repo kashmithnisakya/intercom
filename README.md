@@ -10,12 +10,18 @@ Intercom is a small, self-hosted alternative to Slack and Discord for talking in
 
 | | |
 |---|---|
-| **Whereabouts** | Step out as *Heads down*, *At lunch*, *Stepped out* or *On leave*. Each has a time you are back, an optional note, and an optional person who covers for you. A state ends by itself when its time is up. |
-| **The board** | Everyone's tag hangs under where they are, with a "Back next" strip across the top. It is the page you land on. |
+| **Whereabouts** | Step out as *Heads down*, *At lunch*, *Stepped out* or *On leave*. Each has a time you are back, an optional note, and an optional person who covers for you. A state ends by itself when its time is up, and the ring around a face shows how much of it is left. |
+| **The board** | Who is available, out and offline, with a "Back next" timeline of the hours ahead. It is the page you land on. |
 | **Quiet delivery** | While you are out, messages still arrive but make no sound, and calls do not ring you. The sender is told so, and is pointed at whoever covers. |
 | **Catch-up** | When you come back you get one summary: per line, how many messages waited, how many were for you, which calls you missed, who spoke, and the last thing said. |
-| **Lines** | Open channels anyone can browse and join (`#lobby` is there from the start), and direct lines between two people. Mentions (`@handle`), links, unread counts, typing, history paging. |
-| **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. Join from the ring, the banner on the line, or the note in the conversation. Camera and microphone toggle mid-call. |
+| **Lines** | Open channels anyone can browse and join (`#lobby` is there from the start), and direct lines between two people. Mentions (type `@` for suggestions), links, unread counts, a marker where you left off, typing, history that loads as you scroll. A half-written message waits for you when you switch away. |
+| **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. Join from the ring, the line's header, or the note in the conversation. Camera and microphone toggle mid-call, whoever is talking is outlined, and the call shrinks to a small bar while you read or write elsewhere. |
+| **Find** | `⌘K` or `Ctrl K` opens a search over people and lines. Arrows move, Return opens. |
+| **Anywhere** | Light and dark follow the system. On a phone the list and a conversation each take the whole screen, and the browser's back button works. Motion and transparency are reduced when the system asks for it. |
+
+| A line | Stepping out |
+|---|---|
+| ![A conversation on a line, in dark mode](docs/screens/line.png) | ![Choosing lunch, a time back and someone to cover](docs/screens/status.png) |
 
 | Quiet delivery | Catch-up |
 |---|---|
@@ -23,9 +29,9 @@ Intercom is a small, self-hosted alternative to Slack and Discord for talking in
 
 | An incoming call | In a call |
 |---|---|
-| ![A ring](docs/screens/ring.png) | ![A video call on a line](docs/screens/call.png) |
+| ![A ring](docs/screens/ring.png) | ![A three-person call on a line](docs/screens/call.png) |
 
-(The green pictures in the call screenshot are a test browser's stand-in camera.)
+![Intercom at phone size: the list, the board, a line and stepping out](docs/screens/phones.png)
 
 ## Run it
 
@@ -45,7 +51,7 @@ export JAC_STORE_TLS=off             # only for a local database without TLS
 neojac run intercom                  # builds, then serves http://127.0.0.1:8000/
 ```
 
-Open the address, choose **Pick up the line**, and create an account (a username of 3 to 32 characters from `a-z 0-9 . _ -`, and a password of 8 or more). Open a second browser profile and create another account to talk to.
+Open the address and choose **Create account** (a username of 3 to 32 characters from `a-z 0-9 . _ -`, and a password of 8 or more). Open a second browser profile and create another account to talk to.
 
 `neojac dev intercom` does the same and rebuilds as you edit. `neojac build intercom` writes the program to `dist/`, which you can copy to a server and run by itself.
 
@@ -95,7 +101,7 @@ flowchart LR
 | The graph | `core/book.jac` | `Member`, `Room`, `Chapter`, `Post` nodes. Channels hang off the shared root; a direct line is reachable only through its two members' `Sits` edges. Posts are kept in chapters of 100. Unread is `Room.total - Sits.read`. |
 | Live state | `core/hub.jac`, `core/relay.jac` | One queue per open page; pushing signals to a person, a line or everyone; the calls that are live right now. In memory. |
 | Endpoints | `svc/people.jac`, `svc/lines.jac`, `svc/calls.jac`, `svc/feed.jac` | What a page can call. `listen` is the stream each page reads; a sweep every 4 seconds notices pages that went away. |
-| The page | `pages/index.jac`, `ui/*.jac`, `styles/site.css` | One route. `ui/mesh.jac` is the call wiring, `ui/peg.jac` the step-out control, `ui/board.jac` the board, `ui/thread.jac` a conversation. |
+| The page | `pages/index.jac`, `ui/*.jac`, `styles/site.css` | One route. `ui/mesh.jac` is the call wiring, `ui/stage.jac` a call as it is shown, `ui/peg.jac` your own status panel, `ui/board.jac` the board, `ui/thread.jac` a conversation, `ui/find.jac` the search. |
 | Wiring | `archwire.jac` | Which module may use which, the two spaces, and the app. Modules never import each other; every dependency is a wire here. |
 | Store plugin | `vendor/pgstore/` | The PostgreSQL store. See [`vendor/pgstore/VENDORED.md`](vendor/pgstore/VENDORED.md). |
 
@@ -107,7 +113,7 @@ Calls are a mesh: every person in a call holds one direct connection to every ot
 - Every connection has a voice line and a picture line from the start. Turning the camera on or off swaps the track on the picture line and tells the other side, without renegotiating.
 - Someone with no microphone still joins, listening only.
 - A direct call ends for both when one side leaves. A group call goes on until the last person leaves.
-- If the page is reloaded mid-call, it shows that you are still in the call and offers to rejoin or leave.
+- If the page is reloaded mid-call, it shows that you are still in the call and offers to rejoin or leave. Rejoining does not hang up on the others: they are told to make a new connection to you, and any other tab of yours lets the call go.
 
 ## Working on it
 
@@ -120,7 +126,7 @@ neojac fmt --fix .           # format, and move bodies into impl/
 
 Bodies live in `impl/<module>.impl.jac` next to each module; `neojac fmt --fix .` puts them there.
 
-What was tested by hand, in headless Chrome with two and three signed-in people: sign-up and sign-in, presence, posting and unread counts, mentions, opening and joining lines, direct lines, every whereabouts state with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, and rejoining after a reload. Firefox and Safari have not been tried yet.
+What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in, presence, posting and unread counts, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet.
 
 ## Limits
 
@@ -128,7 +134,7 @@ What was tested by hand, in headless Chrome with two and three signed-in people:
 - **Small calls.** A mesh call costs each person one upload per other person. It is comfortable up to about six.
 - **One tab per call.** A second tab of the same account sees the "still in a call" notice instead of the call.
 - **Accounts** are the standard accounts plugin's, in a SQLite file beside the app, not in PostgreSQL.
-- **Not there yet:** file sharing, threads, reactions, search, editing or deleting a message, desktop notifications, screen sharing, private channels, admin roles.
+- **Not there yet:** file sharing, threads, reactions, searching what was said, editing or deleting a message, desktop notifications, screen sharing, private channels, admin roles.
 
 ## License
 

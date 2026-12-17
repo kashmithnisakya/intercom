@@ -1,5 +1,12 @@
 """What a page knows of the line: its people, lines, what was said, calls and rings, folded in signal by signal."""
 
+obj Hit {
+    has kind: str,
+        id: str,
+        title: str,
+        detail: str = "";
+}
+
 obj Desk {
     has me: str = "",
         people: dict[str, Person] = {},
@@ -51,6 +58,12 @@ obj Desk {
     def mend(line: str, fresh: list[Entry]);
 
     def clear;
+
+    def roster -> list[Person];
+
+    def find(words: str) -> list[Hit];
+
+    def due(now: float, within: float) -> list[Person];
 }
 
 def a_desk -> Desk;
@@ -161,4 +174,34 @@ test "states run out on the page too, a gap in what was kept is mended, and a de
     assert [e.seq for e in d.said["L1"]] == [9, 10];
     d.clear();
     assert d.me == "" and d.lines == {} and d.said == {} and d.digest is None;
+}
+
+test "people you talk to come first, then who is around, and the rest by name" {
+    d = a_desk();
+    d.people["cy"] = Person(handle="cy", name="Cy", online=True);
+    d.people["al"] = Person(handle="al", name="Al");
+    d.people["di"] = Person(handle="di", name="Di", online=True, state="lunch", until=500.0);
+    assert [p.handle for p in d.roster()] == ["cy", "di", "al", "bob"];
+    d.lines["D1"].last_at = 5.0;
+    assert [p.handle for p in d.roster()] == ["bob", "cy", "di", "al"];
+}
+
+test "finding looks at names and handles, and a name's start comes first" {
+    d = a_desk();
+    d.people["rob"] = Person(handle="rob", name="Rob Amy");
+    assert [h.id for h in d.find("bo")] == ["bob"];
+    assert [h.title for h in d.find("LOB")] == ["lobby"];
+    assert [h.title for h in d.find("b")] == ["Bob", "lobby", "Rob Amy"];
+    assert d.find("zzz") == [] and "amy" not in [h.id for h in d.find("amy")];
+    assert len(d.find("")) == 3;
+}
+
+test "who is due back is said soonest first, and only those with a time" {
+    d = a_desk();
+    d.people["bob"].state = "leave";
+    d.people["bob"].until = 900.0;
+    d.people["cy"] = Person(handle="cy", name="Cy", state="lunch", until=200.0);
+    d.people["di"] = Person(handle="di", name="Di", state="away");
+    assert [p.handle for p in d.due(100.0, 10000.0)] == ["cy", "bob"];
+    assert [p.handle for p in d.due(100.0, 300.0)] == ["cy"];
 }

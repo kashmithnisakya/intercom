@@ -21,6 +21,9 @@ impl enroll(who: str) -> Member {
     with making {
         known = member_of(who);
         if known is not None {
+            if known.hue != hue_of(who) {
+                known.hue = hue_of(who);
+            }
             return known;
         }
         now = time.time();

@@ -1,14 +1,24 @@
-"""The whereabouts board: everyone's tag under where they are, who is back next, and who covers."""
+"""The whereabouts board: who is back next on a track of the hours ahead, and everyone under where they are."""
 
-def column_title(lamp: str) -> str;
+import from "lucide-react" { ChevronLeft, MessageCircle, Phone, UserCheck }
 
-def column_hint(lamp: str) -> str;
+glob AHEAD: float = 43200.0;
+
+def crowd(desk: Desk, group: str) -> list[Person];
+
+def until_words(who: Person, now: float) -> str;
+
+def:pub Track(
+    desk: Desk, now: float, show_person: Callable[[str], Coroutine[any, any, None]]
+) -> JsxElement | None;
 
 def:pub Board(
     desk: Desk,
     now: float,
     show_person: Callable[[str], Coroutine[any, any, None]],
     dial: Callable[[str], Coroutine[any, any, None]],
+    go_home: Callable[[], None],
+    children: any,
 ) -> JsxElement;
 
 def:pub Card(

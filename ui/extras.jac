@@ -1,4 +1,16 @@
-"""What turns up over the page: a ringing call, the catch-up after stepping out, and the book of lines."""
+"""What turns up over the page: a ringing call, the catch-up, the book of lines, details and short notices."""
+
+import from "lucide-react" {
+    Hash,
+    LogOut,
+    MessageCircle,
+    Phone,
+    PhoneMissed,
+    PhoneOff,
+    UserCheck,
+    Video,
+    X,
+}
 
 def:pub Rings(
     desk: Desk,
@@ -11,9 +23,26 @@ def:pub Catchup(
 ) -> JsxElement | None;
 
 def:pub LineBook(
-    desk: Desk,
     found: list[Line],
     join: Callable[[str], Coroutine[any, any, None]],
     open_new: Callable[[str, str], Coroutine[any, any, None]],
-    close: Callable[[], None],
+    done: Callable[[], None],
+) -> JsxElement;
+
+def:pub About(
+    desk: Desk,
+    line: Line,
+    now: float,
+    show_person: Callable[[str], Coroutine[any, any, None]],
+    call: Callable[[str, bool], Coroutine[any, any, None]],
+    quit_line: Callable[[str], Coroutine[any, any, None]],
+    done: Callable[[], None],
+) -> JsxElement;
+
+def:pub Toast(said: str, clear: Callable[[], None]) -> JsxElement | None;
+
+def:pub Ghost(
+    title: str,
+    rejoin: Callable[[], Coroutine[any, any, None]],
+    drop_it: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement;

@@ -93,11 +93,11 @@ impl direct_key(a: str, b: str) -> str {
 }
 
 impl hue_of(handle: str) -> int {
-    total = 7;
+    total = 2166136261;
     for ch in handle {
-        total = (total * 31 + ord(ch)) % 360;
+        total = ((total ^ ord(ch)) * 16777619) % 4294967296;
     }
-    return total;
+    return (total % 12) * 30 + 15;
 }
 
 impl line_slug(name: str) -> str {
@@ -128,4 +128,79 @@ impl pieces(text: str) -> list[str] {
         out.append(current);
     }
     return out;
+}
+
+impl left_of(since: float, until: float, now: float) -> float {
+    if until <= since {
+        return 0.0;
+    }
+    return max(0.0, min(1.0, (until - now) / (until - since)));
+}
+
+impl spread(spots: list[float], gap: float) -> list[float] {
+    out = sorted(spots);
+    for i in range(1, len(out)) {
+        if out[i] < out[i - 1] + gap {
+            out[i] = out[i - 1] + gap;
+        }
+    }
+    limit = 1.0;
+    for i in range(len(out) - 1, -1, -1) {
+        if out[i] > limit {
+            out[i] = limit;
+        }
+        limit = out[i] - gap;
+    }
+    return out;
+}
+
+impl jumbo(text: str) -> bool {
+    words = text.strip();
+    if words == "" or len(words) > 6 {
+        return False;
+    }
+    for ch in words {
+        n = ord(ch);
+        joins = n == 0x200D or n == 0xFE0F;
+        picture = (n >= 0x2600 and n <= 0x27BF) or (n >= 0x1F000 and n <= 0x1FAFF);
+        if not joins and not picture {
+            return False;
+        }
+    }
+    return True;
+}
+
+impl handle_from(name: str) -> str {
+    out = "";
+    for ch in name.strip().lower() {
+        if ch in "abcdefghijklmnopqrstuvwxyz0123456789" {
+            out += ch;
+        } elif (ch.isspace() or ch in "._-") and out != "" and not out.endswith(".") {
+            out += ".";
+        }
+    }
+    return out[:32].strip(".");
+}
+
+impl handle_ok(handle: str) -> bool {
+    if len(handle) < 3 or len(handle) > 32 {
+        return False;
+    }
+    for ch in handle {
+        if ch not in "abcdefghijklmnopqrstuvwxyz0123456789._-" {
+            return False;
+        }
+    }
+    return True;
+}
+
+impl initials(name: str) -> str {
+    words = name.split();
+    if not words {
+        return "?";
+    }
+    if len(words) == 1 {
+        return words[0][:1].upper();
+    }
+    return (words[0][:1] + words[-1][:1]).upper();
 }

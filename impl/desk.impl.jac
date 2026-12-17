@@ -237,6 +237,62 @@ impl Desk.clear {
     self.skew = 0.0;
 }
 
+impl Desk.roster -> list[Person] {
+    talked: list[Person] = [];
+    for l in self.ordered("direct") {
+        who = self.person(self.peer(l));
+        if l.last_at > 0.0 and who.handle != self.me {
+            talked.append(who);
+        }
+    }
+    known = {p.handle for p in talked};
+    rest = [p for p in self.people.values() if p.handle != self.me and p.handle not in known];
+    rest.sort(
+        key=lambda (p: Person) -> str {
+            ("0" if p.online and p.state == "in" else "1" if p.state != "in" else "2")
+                + p.name.lower()
+        },
+    );
+    return talked + rest;
+}
+
+impl Desk.find(words: str) -> list[Hit] {
+    q = words.strip().lower().lstrip("#@");
+    first: list[Hit] = [];
+    others: list[Hit] = [];
+    for p in self.roster() {
+        name = p.name.lower();
+        hit = Hit(kind="person", id=p.handle, title=p.name, detail="@" + p.handle);
+        if name.startswith(q) or p.handle.startswith(q) {
+            first.append(hit);
+        } elif q in name or q in p.handle {
+            others.append(hit);
+        }
+    }
+    for l in self.ordered("channel") {
+        hit = Hit(kind="line", id=l.id, title=l.name, detail=l.topic);
+        if l.name.startswith(q) {
+            first.append(hit);
+        } elif q in l.name or q in l.topic.lower() {
+            others.append(hit);
+        }
+    }
+    if q != "" {
+        others.sort(key=lambda (h: Hit) -> str { h.title.lower() });
+    }
+    return first + others;
+}
+
+impl Desk.due(now: float, within: float) -> list[Person] {
+    out = [
+        p
+        for p in self.people.values()
+        if p.state != "in" and p.until > now and p.until - now <= within
+    ];
+    out.sort(key=lambda (p: Person) -> float { p.until });
+    return out;
+}
+
 impl a_desk -> Desk {
     d = Desk();
     d.absorb(
