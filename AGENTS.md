@@ -32,8 +32,8 @@ Run all four of `fmt --fix`, both checks and `test` before a commit. A change to
 | `core/` | The kept graph (`book`), the in-memory hub of listeners and live calls (`hub`), posting and signalling (`relay`) |
 | `svc/` | The endpoints a page calls: `people`, `lines`, `calls`, `feed` |
 | `pages/index.jac` | The one page: state, the feed loop, every action |
-| `ui/` | The parts the page is drawn with. `mesh` is the call wiring |
-| `styles/site.css` | All the styling. Colours are variables at the top; each whereabouts state has one |
+| `ui/` | The parts the page is drawn with. `bits` holds what every view shares (faces, state icons, error words), `sheet` everything that opens over the page, `mesh` the call wiring. Icons come from `lucide-react` |
+| `styles/site.css` | All the styling. Colours are variables at the top, for light and for dark. A `tone-<state>` class sets a whereabouts colour for what is inside it |
 | `vendor/pgstore/` | The PostgreSQL store plugin, copied in. See below |
 
 A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
@@ -43,7 +43,7 @@ A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 - Every module opens with a docstring whose first paragraph is at most 120 characters. No comments and no other docstrings: `fmt --fix` deletes them.
 - The top level of a module is declarations only. Write bodies inline if you like; `neojac fmt --fix .` moves them to the `impl/` annex.
 - **Project modules never import each other.** A dependency is a wire in `archwire.jac`: `a ++> b { Name }`. A wired name that is not used is an error, and so is an edge rule that admits no wire. Names from packages (`stdjac`, `@jac/runtime`, `js`, Python's standard library on the server) are imported normally.
-- Reserved words cannot be names, even as locals or parameters: `by`, `here`, `entry`, `exit`, `root`, `default`, `flow`, `wait`, `skip`, `report`, `visit`, `test`, `from`, `type`, `set`, `any`, `init`. After a `.` they are fine (`desc.type`).
+- Reserved words cannot be names, even as locals or parameters: `by`, `here`, `entry`, `exit`, `root`, `default`, `flow`, `wait`, `skip`, `report`, `visit`, `test`, `from`, `type`, `set`, `any`, `init`, `edge`. After a `.` they are fine (`desc.type`).
 - A local has one type. Lambdas are typed and braced. Tuple unpacking needs parentheses.
 - `neojac docs <word>` and `neojac skills <name>` print the toolchain's own documentation. Use them before guessing.
 
@@ -60,6 +60,11 @@ A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 - What the page knows lives in the `Desk` object (a module global), not in component state. After changing it, call `bump()` to redraw. Two `state = state + [x]` updates in one tick lose one, which is why.
 - Everything the feed delivers goes through `Desk.take`, which says what happened. Put new signal handling there and test it in `desk.jac`.
 - Times shown are the server's: use `clock()` (the page's time plus `desk.skew`), not `now_s()` alone.
+- Where the page is lives in the address: nothing for home, `#board`, `#line=<id>`, `#call`. Move with `go(...)`, never by setting `at`, so that back, forward and reload keep working. On a phone, home is the list.
+- One thing at a time is open over the page (`over`). Show it in a `Sheet`, which keeps the keyboard inside, closes on Escape or a click away, and gives the focus back.
+- A coroutine does not start until it is awaited. State that a redraw needs must be set before the `await`, not inside what is awaited.
+- Colour is for people's states and for what can be pressed; everything else is grey. Text must reach 4.5:1 on its background in both themes, and a button with only an icon needs an `aria-label`.
+- An error is shown with `told(e)`, not `e.detail`: a lost connection has no words a person can use.
 - JavaScript values are held as `any`. JavaScript's `null` is `JsNull` (from `js`), not `None`; test for both.
 
 ## The call wiring (`ui/mesh.jac`)
@@ -70,6 +75,7 @@ This shape was arrived at by tracing failures in Chrome. Keep these invariants:
 - **Two fixed lines per connection,** voice and picture, created with the first offer. The camera turns on and off with `replaceTrack` and a `cam` note to the peer. Nothing renegotiates.
 - **No data channel.** One was used to keep peers without a microphone connected; under simultaneous offers Chrome failed to start it or rejected it, which caused endless renegotiation.
 - **Sound and picture play in separate elements.** A combined stream whose picture has no frames never starts playing, so a person without a camera would be silent.
+- **Rejoining replaces, it does not leave.** A page that takes up a call it was already in (`claim`) sends each peer a `fresh` note, and the peer drops its old connection and makes a new one. It also sends itself a `moved` note, so another tab of the same person lets go. Leaving first would end a direct call for the other side.
 - Connection notes are sent one at a time, in order (`pump`), and candidates that arrive before the remote description are held (`link.early`).
 
 ## Testing
