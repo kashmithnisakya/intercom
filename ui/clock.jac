@@ -17,3 +17,13 @@ def morning_of(day: str) -> float;
 def day_after(now: float, days: int) -> str;
 
 def span_of(seconds: float) -> str;
+
+def stamp(at: float, now: float) -> str;
+
+def timer(seconds: float) -> str;
+
+def ticks(now: float, span: float) -> list[float];
+
+def next_monday(now: float) -> str;
+
+def back_brief(until: float, now: float) -> str;

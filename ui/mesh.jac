@@ -20,6 +20,7 @@ obj Link {
 obj Mesh {
     has line: str = "",
         me: str = "",
+        tag: str = "",
         ice: str = "[]",
         local: any = None,
         links: dict[str, Link] = {},
@@ -48,6 +49,8 @@ def link_to(mesh: Mesh, peer: str) -> Link;
 
 def drop(mesh: Mesh, peer: str);
 
+def claim(mesh: Mesh, peers: list[str]);
+
 def sync(mesh: Mesh, peers: list[str]);
 
 async def settle(link: Link);
@@ -55,6 +58,8 @@ async def settle(link: Link);
 async def answer(mesh: Mesh, link: Link, desc: any);
 
 async def hear(mesh: Mesh, sender: str, payload: str);
+
+def release(stream: any);
 
 def stop(mesh: Mesh);
 
@@ -65,3 +70,5 @@ def set_mic(mesh: Mesh, on: bool);
 async def camera_on(mesh: Mesh) -> str;
 
 def camera_off(mesh: Mesh);
+
+def loud(mesh: Mesh, peer: str) -> float;

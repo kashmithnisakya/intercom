@@ -8,6 +8,7 @@ lockfileVersion = 3
 requires = true
 
 [npm."eco/web".packages."".dependencies]
+lucide-react = "^1.94.0"
 react = "^19.1.0"
 react-dom = "^19.1.0"
 react-router-dom = "^7.6.0"
@@ -1265,6 +1266,19 @@ license = "ISC"
 
 [npm."eco/web".packages."node_modules/lru-cache".dependencies]
 yallist = "^3.0.2"
+
+[npm."eco/web".packages."node_modules/lucide-react"]
+version = "1.94.0"
+resolved = "https://registry.npmjs.org/lucide-react/-/lucide-react-1.94.0.tgz"
+integrity = "sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ=="
+license = "ISC"
+
+[npm."eco/web".packages."node_modules/lucide-react".peerDependencies]
+"@types/react" = "*"
+react = "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+
+[npm."eco/web".packages."node_modules/lucide-react".peerDependenciesMeta."@types/react"]
+optional = true
 
 [npm."eco/web".packages."node_modules/ms"]
 version = "2.1.3"

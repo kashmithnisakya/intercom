@@ -8,18 +8,38 @@ impl spans_for(state: str) -> list[int] {
     return [10, 20, 45];
 }
 
-impl Pegs(
+impl go_words(state: str, until: float, now: float) -> str {
+    does = "Step out";
+    if state == "focus" {
+        does = "Go heads down";
+    } elif state == "lunch" {
+        does = "Go to lunch";
+    } elif state == "leave" {
+        does = "Go on leave";
+    }
+    if until <= 0.0 {
+        return does;
+    }
+    return does + " until " + (short_day(until) if state == "leave" else back_at(until, now));
+}
+
+impl You(
     me: Person,
     people: list[Person],
     now: float,
     step_out: Callable[[str, str, int, float, str], Coroutine[any, any, None]],
     step_in: Callable[[], Coroutine[any, any, None]],
+    rename: Callable[[str], Coroutine[any, any, None]],
+    leave: Callable[[], Coroutine[any, any, None]],
+    done: Callable[[], None],
 ) -> JsxElement {
     has picked: str = "";
     has minutes: int = 0;
     has day: str = "";
     has note: str = "";
     has cover: str = "";
+    has naming: bool = False;
+    has draft: str = "";
 
     def pick(state: str) {
         if picked == state {
@@ -28,15 +48,24 @@ impl Pegs(
         }
         picked = state;
         minutes = default_minutes(state);
-        day = day_after(now_s(), 1) if state == "leave" else "";
+        day = day_after(now, 1) if state == "leave" else "";
     }
 
-    async def go {
+    async def go(e: any) {
+        e.preventDefault();
         until = morning_of(day) if picked == "leave" and day != "" else 0.0;
+        done();
         await step_out(picked, note, 0 if picked == "leave" else minutes, until, cover);
-        picked = "";
-        note = "";
-        cover = "";
+    }
+
+    async def come_in {
+        done();
+        await step_in();
+    }
+
+    async def sign_off {
+        done();
+        await leave();
     }
 
     async def stretch {
@@ -44,89 +73,170 @@ impl Pegs(
         await step_out(me.state, me.note, left + 15, 0.0, me.cover);
     }
 
-    if me.state != "in" {
-        exact = back_at(me.until, now);
-        return <section className={"pegs pegs-out tone-" + me.state}>
-            <p className="pegs-now">
-                <b>{state_label(me.state)}</b>
-                <span>{back_in(me.until, now)}{f" · {exact}" if exact != "" else ""}</span>
-            </p>
-            {<p className="pegs-note">{me.note}</p> if me.note != "" else None}
-            {<p className="pegs-note">{me.cover} is covering for you</p>
+    async def save(e: any) {
+        e.preventDefault();
+        naming = False;
+        if draft.strip() != "" and draft.strip() != me.name {
+            await rename(draft.strip());
+        }
+    }
+
+    out = me.state != "in";
+    ends = 0.0;
+    if picked == "leave" {
+        ends = morning_of(day) if day != "" else 0.0;
+    } elif minutes > 0 {
+        ends = now + minutes * 60.0;
+    }
+    others = sorted(
+        [p for p in people if p.handle != me.handle],
+        key=lambda (p: Person) -> str { p.name.lower() },
+    );
+    return <div className="you">
+        <header className="you-head">
+            <Face
+                who={me}
+                size={56}
+                badge={True}
+                left={left_of(me.since, me.until, now) if out and me.until > 0.0 else -1.0}
+            />
+            {<form className="you-name" onSubmit={save}>
+                <input
+                    className="input"
+                    value={draft}
+                    maxLength={40}
+                    autoFocus
+                    aria-label="Your name"
+                    onInput={lambda (e: any) { draft = e.target.value; }}
+                    onBlur={save}
+                />
+            </form>
+                if naming
+                else <button
+                    className="you-name you-rename"
+                    title="Change your name"
+                    onClick={lambda {
+                        draft = me.name;
+                        naming = True;
+                    }}
+                >
+                    <b>{me.name}<Pencil size={13} aria-hidden="true" /></b>
+                    <small>@{me.handle}</small>
+                </button>}
+        </header>
+        {<section className={"you-out tone-" + me.state}>
+            <div className="you-place">
+                <Place lamp={me.state} size={20} />
+                <p>
+                    <b>{state_label(me.state)}</b>
+                    <small>
+                        {"Back at " + back_at(me.until, now)
+                            if me.until > 0.0
+                            else "Until you say you are back"}
+                    </small>
+                </p>
+            </div>
+            {<p className="you-note">{me.note}</p> if me.note != "" else None}
+            {<p className="you-note">{"".join([
+                    p.name
+                    for p in people
+                    if p.handle == me.cover
+                ])} is covering for you.</p>
                 if me.cover != ""
                 else None}
-            <p className="pegs-hint">Messages land quietly. Calls do not ring you.</p>
-            <div className="pegs-row">
-                <button className="btn btn-strong" onClick={step_in}>I am back</button>
-                {<button className="btn" onClick={stretch}>+15 min</button>
+            <div className="you-acts">
+                <button className="btn btn-main" autoFocus onClick={come_in}>I’m back</button>
+                {<button className="btn" onClick={stretch}>15 more minutes</button>
                     if me.until > 0.0
                     else None}
             </div>
-        </section>;
-    }
-    return <section className="pegs">
-        <p className="pegs-title">Step out</p>
-        <div className="pegs-grid">
-            {[
-                <button
-                    key={s}
-                    className={"peg tone-" + s + (" peg-on" if picked == s else "")}
-                    onClick={lambda { pick(s); }}
-                ><i className={"lamp lamp-" + s} />{state_label(s)}</button>
-                for s in ["focus", "lunch", "away", "leave"]
-            ]}
-        </div>
-        {<div className={"pegs-form tone-" + picked}>
-            {<label className="field">
-                <span>Back on</span>
-                <input
-                    type="date"
-                    value={day}
-                    min={day_after(now_s(), 0)}
-                    onInput={lambda (e: any) { day = e.target.value; }}
-                />
-            </label>
-                if picked == "leave"
-                else <div className="chips">
-                    {[
-                        <button
-                            key={m}
-                            className={"chip" + (" chip-on" if minutes == m else "")}
-                            onClick={lambda { minutes = m; }}
-                        >{m} min
-                            </button>
-                        for m in spans_for(picked)
-                    ]}
-                    <button
-                        className={"chip" + (" chip-on" if minutes == 0 else "")}
-                        onClick={lambda { minutes = 0; }}
-                    >
-                            until I say
-                        </button>
-                </div>}
-            <input
-                className="input"
-                value={note}
-                maxLength={140}
-                placeholder="A note, if you like"
-                onInput={lambda (e: any) { note = e.target.value; }}
-            />
-            <label className="field">
-                <span>Covering for me</span>
-                <select value={cover} onChange={lambda (e: any) { cover = e.target.value; }}>
-                    <option value="">no one</option>
-                    {[
-                        <option key={p.handle} value={p.handle}>{p.name}</option>
-                        for p in people
-                        if p.handle != me.handle
-                    ]}
-                </select>
-            </label>
-            <button className="btn btn-strong" onClick={go}>
-                {"Go on leave" if picked == "leave" else "Step out"}
-            </button>
-        </div>
-            if picked != ""
+        </section>
+            if out
             else None}
-    </section>;
+        <form onSubmit={go}>
+            <h3 className="you-ask">{"Change to" if out else "Step out"}</h3>
+            <div className="tilesets">
+                {[
+                    <button
+                        key={s}
+                        type="button"
+                        aria-pressed={picked == s}
+                        className={"tileset tone-" + s + (" is-on" if picked == s else "")}
+                        onClick={lambda { pick(s); }}
+                    ><i><Place lamp={s} size={20} /></i>{state_label(s)}</button>
+                    for s in ["focus", "lunch", "away", "leave"]
+                    if s != me.state
+                ]}
+            </div>
+            {<div className={"you-form tone-" + picked}>
+                {<div className="you-days">
+                    <div className="segs">
+                        {[
+                            <button
+                                key={label}
+                                type="button"
+                                aria-pressed={day == value}
+                                className={"seg" + (" is-on" if day == value else "")}
+                                onClick={lambda { day = value; }}
+                            >{label}</button>
+                            for (label, value) in [
+                                ("Tomorrow", day_after(now, 1)),
+                                ("Monday", next_monday(now)),
+                            ]
+                        ]}
+                    </div>
+                    <input
+                        className="input"
+                        type="date"
+                        aria-label="Back on"
+                        value={day}
+                        min={day_after(now, 1)}
+                        onInput={lambda (e: any) { day = e.target.value; }}
+                    />
+                </div>
+                    if picked == "leave"
+                    else <div className="segs">
+                        {[
+                            <button
+                                key={m}
+                                type="button"
+                                aria-pressed={minutes == m}
+                                className={"seg" + (" is-on" if minutes == m else "")}
+                                onClick={lambda { minutes = m; }}
+                            >
+                                {"Open" if m == 0 else f"{m} min" if m < 60 else f"{m // 60} h"}
+                            </button>
+                            for m in spans_for(picked) + [0]
+                        ]}
+                    </div>}
+                <input
+                    className="input"
+                    value={note}
+                    maxLength={140}
+                    aria-label="Note"
+                    placeholder="Add a note"
+                    onInput={lambda (e: any) { note = e.target.value; }}
+                />
+                <label className="pick">
+                    <span>Covering for you</span>
+                    <select value={cover} onChange={lambda (e: any) { cover = e.target.value; }}>
+                        <option value="">No one</option>
+                        {[
+                            <option key={p.handle} value={p.handle}>{p.name}</option>
+                            for p in others
+                        ]}
+                    </select>
+                </label>
+                <button className="btn btn-tone" type="submit">
+                    {go_words(picked, ends, now)}
+                </button>
+                <p className="you-hint">Messages will wait quietly and calls won’t ring you.</p>
+            </div>
+                if picked != ""
+                else None}
+        </form>
+        <button className="you-leave" onClick={sign_off}><LogOut size={15} aria-hidden="true" />
+            Sign out
+        </button>
+    </div>;
 }

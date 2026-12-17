@@ -4,7 +4,7 @@ impl now_s -> float {
 
 impl hhmm(at: float) -> str {
     d: any = new(Date, at * 1000.0);
-    text: str = d.toLocaleTimeString([], {"hour": "2-digit", "minute": "2-digit"});
+    text: str = d.toLocaleTimeString([], {"hour": "numeric", "minute": "2-digit"});
     return text;
 }
 
@@ -66,4 +66,64 @@ impl span_of(seconds: float) -> str {
         return f"{hours} h";
     }
     return f"{int((seconds + 43200.0) // 86400.0)} days";
+}
+
+impl stamp(at: float, now: float) -> str {
+    if day_key(at) == day_key(now) {
+        return "Today";
+    }
+    if day_key(at) == day_key(now - 86400.0) {
+        return "Yesterday";
+    }
+    return short_day(at) if now - at < 300.0 * 86400.0 else day_of(at);
+}
+
+impl timer(seconds: float) -> str {
+    whole = max(0, int(seconds));
+    hours = whole // 3600;
+    minutes = (whole % 3600) // 60;
+    if hours > 0 {
+        return f"{hours}:{minutes:02d}:{whole % 60:02d}";
+    }
+    return f"{minutes}:{whole % 60:02d}";
+}
+
+impl ticks(now: float, span: float) -> list[float] {
+    step = 7200.0;
+    if span <= 4500.0 {
+        step = 900.0;
+    } elif span <= 10800.0 {
+        step = 1800.0;
+    } elif span <= 25200.0 {
+        step = 3600.0;
+    }
+    d: any = new(Date, now * 1000.0);
+    ahead: float = d.getTimezoneOffset() * 60.0;
+    mark = (((now - ahead) // step) + 1.0) * step + ahead;
+    out: list[float] = [];
+    while mark < now + span {
+        if mark - now > span * 0.15 {
+            out.append(mark);
+        }
+        mark += step;
+    }
+    return out;
+}
+
+impl next_monday(now: float) -> str {
+    d: any = new(Date, now * 1000.0);
+    today: int = d.getDay();
+    return day_after(now, (8 - today) % 7 or 7);
+}
+
+impl back_brief(until: float, now: float) -> str {
+    if day_key(until) == day_key(now) {
+        return hhmm(until);
+    }
+    d: any = new(Date, until * 1000.0);
+    near = until - now < 6.0 * 86400.0;
+    text: str = d.toLocaleDateString(
+        [], {"weekday": "short"} if near else {"day": "numeric", "month": "short"}
+    );
+    return text;
 }

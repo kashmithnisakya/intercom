@@ -1,103 +1,107 @@
-impl by_presence(people: list[Person], me: str) -> list[Person] {
-    others = [p for p in people if p.handle != me];
-    others.sort(key=lambda (p: Person) -> str { ("0" if p.online else "1") + p.name.lower() });
-    return others;
+impl keys_for_find -> str {
+    where: str = navigator.platform;
+    return "⌘K" if "Mac" in where or "iP" in where else "Ctrl K";
 }
 
 impl Rail(
     desk: Desk,
     now: float,
-    open_id: str,
-    pane: str,
+    at: str,
+    linked: bool,
     show_line: Callable[[str], Coroutine[any, any, None]],
     show_person: Callable[[str], Coroutine[any, any, None]],
     show_board: Callable[[], None],
+    open_over: Callable[[str], None],
     browse_lines: Callable[[], Coroutine[any, any, None]],
-    leave: Callable[[], Coroutine[any, any, None]],
-    rename: Callable[[str], Coroutine[any, any, None]],
-    children: any,
 ) -> JsxElement {
-    has naming: bool = False;
-    has draft: str = "";
-
-    async def save_name(e: any) {
-        e.preventDefault();
-        naming = False;
-        if draft.strip() != "" {
-            await rename(draft.strip());
-        }
-    }
-
     me = desk.myself();
-    everyone = list(desk.people.values());
-    around = len([p for p in everyone if p.online and p.state == "in"]);
-    out = len([p for p in everyone if p.state != "in"]);
-    return <aside className="rail">
-        <header className="brand">
-            <span className="brand-mark"><i /><i /><i /></span>
-            <b>Intercom</b>
-        </header>
-        <button className={"nav" + (" nav-on" if pane == "board" else "")} onClick={show_board}>
-            <span className="nav-name">Whereabouts</span>
-            <span className="nav-sub">{around} on the line · {out} out</span>
-        </button>
-        {children}
-        <nav className="rail-scroll">
-            <p className="rail-head">
+    out = len([p for p in desk.people.values() if p.state != "in"]);
+    everyone = desk.roster();
+    return <aside className="side">
+        <div className="side-top">
+            <button className={"me tone-" + lamp_of(me)} onClick={lambda { open_over("you"); }}>
+                <Face
+                    who={me}
+                    size={36}
+                    badge={True}
+                    left={left_of(me.since, me.until, now) if me.state != "in" and me.until > 0.0 else -1.0}
+                />
+                <span className="me-words">
+                    <b>{me.name}</b>
+                    <small>
+                        {place_of(me) if linked else "Reconnecting…"}
+                        {", back " + back_at(me.until, now)
+                            if linked and me.state != "in" and me.until > 0.0
+                            else ""}
+                    </small>
+                </span>
+                <ChevronsUpDown size={15} aria-hidden="true" />
+            </button>
+            <button className="seek" onClick={lambda { open_over("find"); }}>
+                <Search size={15} aria-hidden="true" />
+                <span>Search</span>
+                <kbd>{keys_for_find()}</kbd>
+            </button>
+        </div>
+        <nav className="side-scroll" aria-label="Lines and people">
+            <button
+                className={"item" + (" is-on" if at == "board" else "")}
+                aria-current={"page" if at == "board" else None}
+                onClick={show_board}
+            >
+                <span className="item-icon item-icon-main">
+                    <MapPin size={16} aria-hidden="true" />
+                </span>
+                <span className="item-name">Whereabouts</span>
+                {<small>{out} out</small> if out > 0 else None}
+            </button>
+            <h2 className="side-head">
                 Lines
-                <button className="link" onClick={browse_lines}>browse or open</button></p>
+                <button
+                    className="dot-btn"
+                    aria-label="Browse lines or open a new one"
+                    title="Browse lines or open a new one"
+                    onClick={browse_lines}
+                ><Plus size={16} aria-hidden="true" /></button></h2>
             {[
                 <button
                     key={l.id}
-                    className={"row" + (" row-on" if pane == "line" and open_id == l.id else "")}
+                    className={"item" + (" is-on" if at == l.id else "") + (" is-fresh" if desk.unread(l) > 0 else "")}
+                    aria-current={"page" if at == l.id else None}
                     onClick={lambda { show_line(l.id) }}
                 >
-                    <span className="row-hash">#</span>
-                    <span className="row-name">{l.name}</span>
-                    {<i className="row-live" title="A call is on" />
+                    <span className="item-icon"><Hash size={16} aria-hidden="true" /></span>
+                    <span className="item-name">{l.name}</span>
+                    {<i className="live" role="img" aria-label="Call in progress" />
                         if l.id in desk.calls
                         else None}
                     {<b className="count">{desk.unread(l)}</b> if desk.unread(l) > 0 else None}
                 </button>
                 for l in desk.ordered("channel")
             ]}
-            <p className="rail-head">People</p>
+            <h2 className="side-head">People</h2>
             {[
                 <PersonRow
                     key={p.handle}
                     desk={desk}
                     who={p}
                     now={now}
-                    open_id={open_id if pane == "line" else ""}
+                    at={at}
                     show_person={show_person}
                 />
-                for p in by_presence(everyone, desk.me)
+                for p in everyone[:SHOWN]
             ]}
+            {<button className="item item-more" onClick={lambda { open_over("find"); }}>
+                Show everyone ({len(everyone)})
+            </button>
+                if len(everyone) > SHOWN
+                else None}
+            {<p
+                className="side-none"
+            >Nobody else has signed in yet. Share this page’s address with your team.</p>
+                if not everyone
+                else None}
         </nav>
-        <footer className="rail-foot">
-            <Face who={me} size={30} />
-            {<form className="rail-name" onSubmit={save_name}>
-                <input
-                    className="input"
-                    value={draft}
-                    maxLength={40}
-                    autoFocus
-                    aria-label="Your name"
-                    onInput={lambda (e: any) { draft = e.target.value; }}
-                    onBlur={lambda { naming = False; }}
-                />
-            </form>
-                if naming
-                else <button
-                    className="rail-me"
-                    title="Change the name people see"
-                    onClick={lambda {
-                        draft = me.name;
-                        naming = True;
-                    }}
-                ><b>{me.name}</b><small>@{me.handle}</small></button>}
-            <button className="link" onClick={leave}>sign out</button>
-        </footer>
     </aside>;
 }
 
@@ -105,26 +109,29 @@ impl PersonRow(
     desk: Desk,
     who: Person,
     now: float,
-    open_id: str,
+    at: str,
     show_person: Callable[[str], Coroutine[any, any, None]],
 ) -> JsxElement {
     direct = desk.direct_with(who.handle);
     unread = desk.unread(direct) if direct is not None else 0;
     live = direct is not None and direct.id in desk.calls;
-    on = direct is not None and direct.id == open_id;
+    on = direct is not None and direct.id == at;
     return <button
-        className={"row row-person" + (" row-on" if on else "")}
+        className={"item item-person tone-" + lamp_of(who) + (" is-on" if on else "") + (" is-fresh" if unread > 0 else "")}
+        aria-current={"page" if on else None}
+        title={where_of(who, now)}
         onClick={lambda { show_person(who.handle) }}
     >
-        <Face who={who} size={26} />
-        <span className="row-who">
-            <span className="row-name">{who.name}</span>
-            <small className={"row-where tone-" + lamp_of(who)}>
-                <Lamp who={who} />
-                {where_of(who, now)}
+        <Face who={who} size={26} badge={True} />
+        <span className="item-name">{who.name}</span>
+        <span className="sr">{where_of(who, now)}</span>
+        {<i className="live" role="img" aria-label="Call in progress" /> if live else None}
+        {<b className="count">{unread}</b>
+            if unread > 0
+            else <small className="item-back">
+                {back_brief(who.until, now) if who.until > 0.0 else "Out"}
             </small>
-        </span>
-        {<i className="row-live" title="A call is on" /> if live else None}
-        {<b className="count">{unread}</b> if unread > 0 else None}
+                if who.state != "in"
+                else None}
     </button>;
 }
