@@ -1,9 +1,15 @@
 [project]
 name = "intercom"
-exclude = ["vendor/*"]
+exojac = "0.8.11"
+
+[fmt]
+exclude = ["eco/*"]
+
+[test]
+exclude = ["eco/*"]
 
 [packages]
-pgstore = { path = "vendor/pgstore" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "508ebd0e128cb1d9f81e9113845ac4ac2593f41f" }
 
 [store]
 plugin = "pgstore"

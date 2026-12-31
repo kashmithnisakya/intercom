@@ -2,7 +2,7 @@
 
 One line for the whole team: messages, one-to-one and group calls, and a board that says where everyone is.
 
-Intercom is a small, self-hosted alternative to Slack and Discord for talking inside one organization. It is written in [Jac](https://github.com/jaseci-labs/neojac) (the `neojac` toolchain), keeps its data in PostgreSQL, and builds into a single program that serves both the API and the web page.
+Intercom is a small, self-hosted alternative to Slack and Discord for talking inside one organization. It is written in [Jac](https://github.com/exojac/exojac) (the `exojac` toolchain, which was called neojac before 0.8.5), keeps its data in PostgreSQL, and builds into a single program that serves both the API and the web page.
 
 ![The whereabouts board](docs/screens/board.png)
 
@@ -37,23 +37,23 @@ Intercom is a small, self-hosted alternative to Slack and Discord for talking in
 
 You need:
 
-- `neojac` 0.6.12 or newer (`neojac --version`)
+- `exojac` 0.8.11 or newer (`exojac --version`). Its [install page](https://github.com/exojac/exojac#download) has the downloads.
 - Docker, for PostgreSQL 17 (or any PostgreSQL 17+ you already have)
 - A current browser
 
 ```sh
 docker compose up -d --wait          # PostgreSQL 17 on 127.0.0.1:54329
-neojac install                       # the vendored store plugin and the page's npm packages
+exojac install                       # the PostgreSQL store plugin and the page's npm packages
 
 export DATABASE_URL='postgresql://intercom:intercom@127.0.0.1:54329/intercom?sslmode=disable'
 export JAC_STORE_TLS=off             # only for a local database without TLS
 
-neojac run intercom                  # builds, then serves http://127.0.0.1:8000/
+exojac run intercom                  # builds, then serves http://127.0.0.1:8000/
 ```
 
 Open the address and choose **Create account** (a username of 3 to 32 characters from `a-z 0-9 . _ -`, and a password of 8 or more). Open a second browser profile and create another account to talk to.
 
-`neojac dev intercom` does the same and rebuilds as you edit. `neojac build intercom` writes the program to `dist/`, which you can copy to a server and run by itself.
+`exojac dev intercom` does the same and rebuilds as you edit. `exojac build intercom` writes the program to `dist/`, which you can copy to a server and run by itself.
 
 ### Settings
 
@@ -103,7 +103,7 @@ flowchart LR
 | Endpoints | `svc/people.jac`, `svc/lines.jac`, `svc/calls.jac`, `svc/feed.jac` | What a page can call. `listen` is the stream each page reads; a sweep every 4 seconds notices pages that went away. |
 | The page | `pages/index.jac`, `ui/*.jac`, `styles/site.css` | One route. `ui/mesh.jac` is the call wiring, `ui/stage.jac` a call as it is shown, `ui/peg.jac` your own status panel, `ui/board.jac` the board, `ui/thread.jac` a conversation, `ui/find.jac` the search. |
 | Wiring | `archwire.jac` | Which module may use which, the two spaces, and the app. Modules never import each other; every dependency is a wire here. |
-| Store plugin | `vendor/pgstore/` | The PostgreSQL store. See [`vendor/pgstore/VENDORED.md`](vendor/pgstore/VENDORED.md). |
+| Store plugin | `[packages]` in `jac.toml` | The PostgreSQL store: [pgstore](https://github.com/MusabMahmoodh/neojac-postgres) 0.4.0, pinned by commit. `exojac install` puts it in `eco/jac/`. |
 
 ### How a call connects
 
@@ -118,13 +118,13 @@ Calls are a mesh: every person in a call holds one direct connection to every ot
 ## Working on it
 
 ```sh
-neojac check intercom        # the server
-neojac check --space site    # the page
-neojac test                  # rules.jac and desk.jac
-neojac fmt --fix .           # format, and move bodies into impl/
+exojac check intercom        # the server
+exojac check --space site    # the page
+exojac test                  # rules.jac and desk.jac
+exojac fmt --fix .           # format, and move bodies into impl/
 ```
 
-Bodies live in `impl/<module>.impl.jac` next to each module; `neojac fmt --fix .` puts them there.
+Bodies live in `impl/<module>.impl.jac` next to each module; `exojac fmt --fix .` puts them there.
 
 What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in, presence, posting and unread counts, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet.
 
@@ -138,4 +138,4 @@ What was tested by hand, in headless Chrome with two and three signed-in people,
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The vendored store plugin is MIT too, by its own author; see `vendor/pgstore/LICENSE`.
+MIT. See [LICENSE](LICENSE). The store plugin, [pgstore](https://github.com/MusabMahmoodh/neojac-postgres), is MIT too, by its own author.

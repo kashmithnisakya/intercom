@@ -1618,3 +1618,13 @@ resolved = "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz"
 integrity = "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="
 dev = true
 license = "ISC"
+
+[jac.pgstore]
+digest = "sha256:6533f9374c1ba8a540df151364d850cf83ebe66718b68ba7a8bc8029dcae26de"
+installer = "exojac"
+version = "0.1.0"
+
+[jac.pgstore.from]
+commit = "508ebd0e128cb1d9f81e9113845ac4ac2593f41f"
+git = "https://github.com/MusabMahmoodh/neojac-postgres"
+rev = "508ebd0e128cb1d9f81e9113845ac4ac2593f41f"
