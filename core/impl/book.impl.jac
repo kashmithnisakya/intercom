@@ -172,9 +172,28 @@ impl posts_between(r: Room, low: int, high: int) -> list[Post] {
     return out;
 }
 
+impl post_at(r: Room, seq: int) -> Post | None {
+    found = posts_between(r, seq, seq);
+    return found[0] if found else None;
+}
+
+impl asked_of(r: Room, handle: str, read: int) -> int {
+    if r.kind == "direct" or r.total <= read {
+        return 0;
+    }
+    fresh = posts_between(r, max(read + 1, r.total - 299), r.total);
+    return len([p for p in fresh if p.author != handle and mentions(p.text, handle)]);
+}
+
 impl entry_of(p: Post, line: str) -> Entry {
     return Entry(
-        seq=p.seq, line=line, author=p.author, text=p.text, at=p.at, kind=p.kind
+        seq=p.seq,
+        line=line,
+        author=p.author,
+        text=p.text,
+        at=p.at,
+        kind=p.kind,
+        edited=p.edited,
     );
 }
 
@@ -205,6 +224,7 @@ impl line_of(r: Room, me: Member) -> Line {
         total=r.total,
         read=mine.read if mine is not None else 0,
         last_at=r.last_at,
+        asked=asked_of(r, me.handle, mine.read) if mine is not None else 0,
         joined=mine is not None,
     );
 }

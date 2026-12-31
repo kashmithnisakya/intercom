@@ -23,7 +23,6 @@ impl Tile(
 
     return <figure
         className={"tile" + (" tile-video" if video else "") + (" tile-mine" if mine else "") + (" tile-loud" if talking else "")}
-        style={{"--hue": str(who.hue)}}
     >
         <video ref={screen} autoPlay playsInline muted />
         {None if video else <Face who={who} size={size} />}
@@ -105,9 +104,13 @@ impl Stage(
     mic: Callable[[], None],
     cam: Callable[[], Coroutine[any, any, None]],
     shrink: Callable[[], Coroutine[any, any, None]],
+    ring_all: Callable[[], Coroutine[any, any, None]],
+    gear: Callable[[], None],
+    retry: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement {
     has at: float = now_s(),
         talking: str = "",
+        rung: bool = False,
         beat: Ref[any] = Ref(None);
 
     live = desk.calls.get(line.id);
@@ -135,6 +138,19 @@ impl Stage(
         clearInterval(beat.current);
     }
 
+    async def ring_them {
+        rung = True;
+        await ring_all();
+    }
+
+    free = [
+        h
+        for h in line.members
+        if h != desk.me
+            and h not in peers
+            and desk.person(h).online
+            and desk.person(h).state == "in"
+    ];
     spoken = talking.split(" ");
     ringing = direct and not peers;
     other = desk.person(peers[0] if peers else desk.peer(line));
@@ -143,115 +159,130 @@ impl Stage(
         className={"stage" + (" stage-duo" if duo else " stage-group")}
         aria-label="Call"
     >
-        <header className="stage-top">
-            <button
-                className="glassy"
-                aria-label="Minimize call"
-                title="Minimize"
-                onClick={shrink}
-            ><Minimize2 size={17} aria-hidden="true" /></button>
-            <div>
-                <h1>{desk.title(line) if direct else "#" + line.name}</h1>
-                <p>
-                    {timer(at + desk.skew - live.started)
-                        if live is not None and peers
-                        else ("Calling" if ringing and reachable_now else "Waiting")}
-                </p>
-            </div>
-            <i />
+        <header className="stage-what">
+            <h1>{desk.title(line) if direct else "#" + line.name}</h1>
+            <p>
+                {timer(at + desk.skew - live.started)
+                    if live is not None and peers
+                    else ("Calling" if ringing and reachable_now else "Waiting")}
+                {f", {len(peers) + 1} people" if peers and not direct else ""}
+            </p>
         </header>
-        {<div className="duo">
-            {<Tile
-                stream={seen_of(mesh, other.handle)}
-                who={other}
-                mine={False}
-                video={cam_of(mesh, other.handle)}
-                state={link_state(mesh, other.handle)}
-                talking={other.handle in spoken}
-                size={148}
-            />
-                if peers
-                else <div
-                    className={"calling" + (" calling-live" if reachable_now else "")}
-                    style={{"--hue": str(other.hue)}}
-                >
-                    <Face who={other} size={148} />
-                    <h2>{other.name}</h2>
-                    <p>{alone_words(desk, line)}</p>
-                </div>}
-            <Tile
-                stream={mesh.local}
-                who={desk.myself()}
-                mine={True}
-                video={mesh.cam}
-                muted={not mesh.mic}
-                size={56}
-            />
-        </div>
-            if duo
-            else <div className={"tiles tiles-" + str(min(len(peers) + 1, 9))}>
-                {[
-                    <Tile
-                        key={p}
-                        stream={seen_of(mesh, p)}
-                        who={desk.person(p)}
-                        mine={False}
-                        video={cam_of(mesh, p)}
-                        state={link_state(mesh, p)}
-                        talking={p in spoken}
-                    />
-                    for p in peers
-                ]}
+        <div className="stage-view">
+            {<div className="duo">
+                {<Tile
+                    stream={seen_of(mesh, other.handle)}
+                    who={other}
+                    mine={False}
+                    video={cam_of(mesh, other.handle)}
+                    state={link_state(mesh, other.handle)}
+                    talking={other.handle in spoken}
+                    size={112}
+                />
+                    if peers
+                    else <div
+                        className={"calling" + (" calling-live" if reachable_now else "")}
+                    >
+                        <Face who={other} size={112} />
+                        <h2>{other.name}</h2>
+                        <p>{alone_words(desk, line)}</p>
+                    </div>}
                 <Tile
                     stream={mesh.local}
                     who={desk.myself()}
                     mine={True}
                     video={mesh.cam}
                     muted={not mesh.mic}
+                    size={56}
                 />
-                {<p className="tiles-alone">{alone_words(desk, line)}</p>
-                    if not peers
-                    else None}
-            </div>}
-        <footer className="stage-foot">
-            {<p className="stage-said" role="status">{mesh.problem}</p>
+            </div>
+                if duo
+                else <div className={"tiles tiles-" + str(min(len(peers) + 1, 9))}>
+                    {[
+                        <Tile
+                            key={p}
+                            stream={seen_of(mesh, p)}
+                            who={desk.person(p)}
+                            mine={False}
+                            video={cam_of(mesh, p)}
+                            state={link_state(mesh, p)}
+                            talking={p in spoken}
+                        />
+                        for p in peers
+                    ]}
+                    <Tile
+                        stream={mesh.local}
+                        who={desk.myself()}
+                        mine={True}
+                        video={mesh.cam}
+                        muted={not mesh.mic}
+                    />
+                    {<div className="tiles-alone">
+                        <span>
+                            {"Ringing. " if rung else ""}
+                            {alone_words(desk, line)}
+                        </span>
+                        {<button className="btn btn-small" onClick={ring_them}>
+                        Ring {len(free)} {"person"
+                                if len(free) == 1
+                                else "people"}</button>
+                            if free and not rung
+                            else None}
+                    </div>
+                        if not peers
+                        else None}
+                </div>}
+            {<p className="stage-said" role="status">
+                <span>{mesh.problem}</span>
+                <button onClick={retry}>Try again</button>
+            </p>
                 if mesh.problem != ""
                 else None}
-            <div className="dock">
-                <button
-                    className={"knob" + ("" if mesh.mic else " knob-off")}
-                    aria-label={"Mute" if mesh.mic else "Unmute"}
-                    title={"Mute" if mesh.mic else "Unmute"}
-                    onClick={mic}
-                >
-                    {<Mic size={22} aria-hidden="true" />
+        </div>
+        <footer className="dock">
+            <button
+                className={"ctl" + ("" if mesh.mic else " ctl-off")}
+                aria-label={"Mute" if mesh.mic else "Unmute"}
+                onClick={mic}
+            >
+                <i>
+                    {<Mic size={20} aria-hidden="true" />
                         if mesh.mic
-                        else <MicOff size={22} aria-hidden="true" />}
-                </button>
-                <button
-                    className={"knob" + ("" if mesh.cam else " knob-off")}
-                    aria-label={"Turn camera off" if mesh.cam else "Turn camera on"}
-                    title={"Turn camera off" if mesh.cam else "Turn camera on"}
-                    onClick={cam}
-                >
-                    {<Video size={23} aria-hidden="true" />
+                        else <MicOff size={20} aria-hidden="true" />}
+                </i>
+                {"Mute" if mesh.mic else "Unmute"}
+            </button>
+            <button
+                className={"ctl" + ("" if mesh.cam else " ctl-off")}
+                aria-label={"Turn camera off" if mesh.cam else "Turn camera on"}
+                onClick={cam}
+            ><i>
+                    {<Video size={21} aria-hidden="true" />
                         if mesh.cam
-                        else <VideoOff size={23} aria-hidden="true" />}
-                </button>
-                <button
-                    className="knob"
-                    aria-label="Open messages"
-                    title="Messages"
-                    onClick={shrink}
-                ><MessageCircle size={22} aria-hidden="true" /></button>
-                <button
-                    className="knob knob-end"
-                    aria-label="Leave call"
-                    title="Leave call"
-                    onClick={hang_up}
-                ><PhoneOff size={23} aria-hidden="true" /></button>
-            </div>
+                        else <VideoOff size={21} aria-hidden="true" />}
+                </i>
+                Camera
+            </button>
+            <button className="ctl" aria-label="Open messages" onClick={shrink}><i>
+                    <MessageSquare size={20} aria-hidden="true" />
+                </i>
+                Messages
+            </button>
+            <button className="ctl ctl-end" aria-label="Leave call" onClick={hang_up}><i
+                ><PhoneOff size={20} aria-hidden="true" /></i>
+                Leave
+            </button>
         </footer>
+        <div className="stage-less">
+            <button
+                aria-label="Microphone and camera"
+                title="Microphone and camera"
+                onClick={gear}
+            ><Settings size={18} aria-hidden="true" /></button>
+            <button aria-label="Minimize call" title="Minimize" onClick={shrink}>
+                <Minimize2 size={18} aria-hidden="true" />
+            </button>
+        </div>
     </section>;
 }
 

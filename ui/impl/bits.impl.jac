@@ -79,8 +79,8 @@ impl Face(
     glyph = badge and size >= 40 and lamp != "in" and lamp != "off";
     name = who.name if who.name != "" else who.handle;
     return <span
-        className={"face tone-" + lamp + (" face-badged" if badge else "") + (" face-glyph" if glyph else "") + (" face-ringed" if left >= 0.0 else "")}
-        style={{"--size": f"{size}px", "--hue": str(who.hue), "--left": str(left)}}
+        className={"face tone-" + lamp + (" face-badged" if badge else "") + (" face-glyph" if glyph else "") + (" face-ringed" if left >= 0.0 else "") + f" paint-{who.hue // 30 % 12}"}
+        style={{"--size": f"{size}px", "--left": str(left)}}
         aria-hidden="true"
     >
         <span className="face-disc">{initials(name)}</span>

@@ -266,8 +266,8 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
     mesh.problem = "";
     try {
         both: any = await navigator.mediaDevices.getUserMedia({
-            "audio": True,
-            "video": video,
+            "audio": source(mesh.mic_id),
+            "video": source(mesh.cam_id) if video else False,
         });
         if mesh.line != line {
             release(both);
@@ -281,7 +281,9 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
         console.debug("intercom: the first try at the microphone failed", err);
     }
     try {
-        voice: any = await navigator.mediaDevices.getUserMedia({"audio": True});
+        voice: any = await navigator.mediaDevices.getUserMedia({
+            "audio": source(mesh.mic_id),
+        });
         if mesh.line != line {
             release(voice);
             return "";
@@ -300,9 +302,71 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
         mesh.local = None;
         mesh.mic = False;
         mesh.cam = False;
-        mesh.problem = "No microphone could be opened, so you are listening only.";
+        mesh.problem = "You’re listening only. Allow the microphone in your browser, "
+            "then try again.";
     }
     return mesh.problem;
+}
+
+impl source(id: str) -> any {
+    return {"deviceId": id} if id != "" else True;
+}
+
+impl has_mic(mesh: Mesh) -> bool {
+    return held(track_of(mesh, "audio"));
+}
+
+impl use_mic(mesh: Mesh, id: str) -> str {
+    line = mesh.line;
+    mesh.mic_id = id;
+    if line == "" {
+        return "";
+    }
+    try {
+        got: any = await navigator.mediaDevices.getUserMedia({"audio": source(id)});
+        if mesh.line != line {
+            release(got);
+            return "";
+        }
+        track: any = got.getAudioTracks()[0];
+        if not held(mesh.local) {
+            mesh.local = new(MediaStream);
+        }
+        old: any = track_of(mesh, "audio");
+        on = mesh.mic or not held(old);
+        if held(old) {
+            old.stop();
+            mesh.local.removeTrack(old);
+        }
+        track.enabled = on;
+        mesh.local.addTrack(track);
+        mesh.mic = on;
+        mesh.problem = "";
+        for link in mesh.links.values() {
+            if held(link.voice) {
+                await link.voice.replaceTrack(track);
+            }
+        }
+    } except Exception as err {
+        console.debug("intercom: no microphone", err);
+        if not has_mic(mesh) {
+            mesh.problem = "You’re listening only. Allow the microphone in your "
+                "browser, then try again.";
+        }
+        tell(mesh);
+        return "The microphone could not be opened.";
+    }
+    tell(mesh);
+    return "";
+}
+
+impl use_cam(mesh: Mesh, id: str) -> str {
+    mesh.cam_id = id;
+    if not mesh.cam {
+        return "";
+    }
+    camera_off(mesh);
+    return await camera_on(mesh);
 }
 
 impl set_mic(mesh: Mesh, on: bool) {
@@ -320,7 +384,9 @@ impl set_mic(mesh: Mesh, on: bool) {
 impl camera_on(mesh: Mesh) -> str {
     try {
         line = mesh.line;
-        got: any = await navigator.mediaDevices.getUserMedia({"video": True});
+        got: any = await navigator.mediaDevices.getUserMedia({
+            "video": source(mesh.cam_id),
+        });
         if mesh.line != line {
             release(got);
             return "";

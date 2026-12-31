@@ -10,7 +10,7 @@ graph layers {
 
         """What every view is drawn with: faces and icons, times, sounds and the
         sheet."""
-        layer parts { ui.bits | ui.chime | ui.clock | ui.sheet; }
+        layer parts { ui.bits | ui.chime | ui.clock | ui.sheet | ui.shelf; }
 
         """What a person sees and works in: one module for each region of the page."""
         layer views {
@@ -43,7 +43,7 @@ graph import {
     edge Placed: parts | views --> pages.index;
 
     model ++> core.book { Entry, Line, Person }
-    rules ++> core.book { direct_key, effective, hue_of }
+    rules ++> core.book { direct_key, effective, hue_of, mentions }
     model ++> core.hub { Call, Signal }
     model ++> core.relay { Call, Entry, Person, Signal }
     rules ++> core.relay { reachable }
@@ -82,6 +82,9 @@ graph import {
     model ++> svc.lines { Entry, Line, Signal }
     rules ++> svc.lines { line_slug }
     core.book ++> svc.lines {
+        Member,
+        Post,
+        Room,
         channels,
         current,
         direct_between,
@@ -89,6 +92,7 @@ graph import {
         line_of,
         member_of,
         open_channel,
+        post_at,
         posts_between,
         room_for,
         room_of,
@@ -101,8 +105,16 @@ graph import {
 
     model ++> svc.calls { Call, Signal }
     rules ++> svc.calls { reachable }
-    core.book ++> svc.calls { current, members_of, room_for, room_of }
-    core.hub ++> svc.calls { begin_call, call_in, call_view, push, quit_call }
+    core.book ++> svc.calls { Room, current, members_of, room_for, room_of }
+    core.hub ++> svc.calls {
+        LiveCall,
+        begin_call,
+        call_in,
+        call_view,
+        online,
+        push,
+        quit_call,
+    }
     core.relay ++> svc.calls { end_of_call, post_to, tell_call }
 
     model ++> svc.feed { Signal }
@@ -121,7 +133,7 @@ graph import {
     rules ++> desk { mentions }
     model ++> pages.index { Call, Digest, Entry, Hello, Line, Person, Signal }
     desk ++> pages.index { Desk }
-    svc.people ++> pages.index { hello, rename, step_in, step_out }
+    svc.people ++> pages.index { asks_invite, hello, rename, step_in, step_out }
     svc.lines ++> pages.index {
         browse,
         history,
@@ -131,10 +143,12 @@ graph import {
         mark_read,
         open_direct,
         open_line,
+        reword,
         say,
         typing,
+        unsay,
     }
-    svc.calls ++> pages.index { call_decline, call_leave, call_start }
+    svc.calls ++> pages.index { call_decline, call_leave, call_ring, call_start }
     svc.feed ++> pages.index { listen }
     rules ++> ui.gate { handle_from, handle_ok }
     ui.bits ++> ui.gate { Mark, told }
@@ -144,22 +158,54 @@ graph import {
     ui.rail ++> pages.index { Rail }
     ui.peg ++> pages.index { You }
     ui.find ++> pages.index { Find }
-    ui.thread ++> pages.index { Thread, drafts }
+    ui.thread ++> pages.index { Thread }
     ui.board ++> pages.index { Board }
     ui.stage ++> pages.index { CallBar, Speakers, Stage }
-    ui.extras ++> pages.index { About, Catchup, Ghost, LineBook, Rings, Toast }
+    ui.extras ++> pages.index {
+        About,
+        Ask,
+        Catchup,
+        Gear,
+        Ghost,
+        LineBook,
+        Offer,
+        Rings,
+        Steps,
+        Toast,
+    }
     ui.clock ++> pages.index { now_s }
-    ui.chime ++> pages.index { blip, ring_while }
+    ui.chime ++> pages.index {
+        ask_notice,
+        blip,
+        notice,
+        notice_state,
+        ring_while,
+        set_volume,
+    }
+    ui.shelf ++> pages.index {
+        drop_drafts,
+        forget,
+        load_drafts,
+        recall,
+        store_up,
+        use_theme,
+    }
+    ui.shelf ++> ui.thread { draft_of, keep_draft }
+    ui.shelf ++> ui.peg { recall, store_up, use_theme }
+    ui.chime ++> ui.peg { ask_notice, blip, notice_state, set_volume }
     ui.mesh ++> pages.index {
         Mesh,
         camera_off,
         camera_on,
         claim,
+        has_mic,
         hear,
         set_mic,
         start,
         stop,
         sync,
+        use_cam,
+        use_mic,
     }
     svc.calls ++> ui.mesh { call_signal }
     model ++> ui.bits { Person }
@@ -167,17 +213,25 @@ graph import {
     model ++> ui.rail { Person }
     rules ++> ui.rail { left_of }
     desk ++> ui.rail { Desk }
-    ui.bits ++> ui.rail { Face, lamp_of, place_of, where_of }
+    ui.bits ++> ui.rail { Face, Mark, lamp_of, place_of, where_of }
     ui.clock ++> ui.rail { back_at, back_brief }
     model ++> ui.thread { Entry, Line, Person }
-    rules ++> ui.thread { jumbo, left_of, mentions, pieces, state_label }
+    rules ++> ui.thread {
+        blocks,
+        inked,
+        jumbo,
+        left_of,
+        link_in,
+        mentions,
+        pieces,
+        state_label,
+    }
     desk ++> ui.thread { Desk }
     ui.bits ++> ui.thread { Face, lamp_of, where_of }
     ui.clock ++> ui.thread { back_at, day_key, hhmm, stamp }
     model ++> ui.board { Person }
-    rules ++> ui.board { left_of, spread, state_label }
     desk ++> ui.board { Desk }
-    ui.bits ++> ui.board { Face, lamp_of, where_of }
+    ui.bits ++> ui.board { Face, Place, lamp_of, place_of }
     ui.clock ++> ui.board { back_at, day_of, hhmm, short_day, ticks }
     model ++> ui.stage { Line, Person }
     rules ++> ui.stage { state_label }
@@ -189,11 +243,19 @@ graph import {
     rules ++> ui.extras { left_of, line_slug, state_label }
     desk ++> ui.extras { Desk }
     ui.bits ++> ui.extras { Face, Place, lamp_of, place_of, where_of }
-    ui.clock ++> ui.extras { back_at, span_of }
+    ui.clock ++> ui.extras { back_at, short_day, span_of }
     desk ++> ui.find { Desk, Hit }
     ui.bits ++> ui.find { Face, lamp_of, where_of }
     model ++> ui.peg { Person }
     rules ++> ui.peg { default_minutes, left_of, state_label }
     ui.bits ++> ui.peg { Face, Place }
-    ui.clock ++> ui.peg { back_at, day_after, morning_of, next_monday, short_day }
+    ui.clock ++> ui.peg {
+        at_time,
+        back_at,
+        day_after,
+        hm_of,
+        next_at,
+        next_monday,
+        short_day,
+    }
 }

@@ -130,28 +130,103 @@ impl pieces(text: str) -> list[str] {
     return out;
 }
 
+impl link_in(piece: str) -> str {
+    out = piece;
+    while out != "" {
+        last = out[-1];
+        if last in ".,!?:;'\"" or (last == ")" and out.count(")") > out.count("(")) {
+            out = out[:-1];
+            continue;
+        }
+        break;
+    }
+    return out;
+}
+
+impl inked(text: str) -> list[list[str]] {
+    out: list[list[str]] = [];
+    plain = "";
+    at = 0;
+    while at < len(text) {
+        mark = "";
+        if text[at] == "`" {
+            mark = "`";
+        } elif text[at:at + 2] == "**" {
+            mark = "**";
+        }
+        if mark != "" {
+            start = at + len(mark);
+            close = text.find(mark, start);
+            inner = text[start:close] if close > start else "";
+            if inner.strip() != "" and "\n" not in inner and inner == inner.strip() {
+                if plain != "" {
+                    out.append(["text", plain]);
+                    plain = "";
+                }
+                out.append(["code" if mark == "`" else "bold", inner]);
+                at = close + len(mark);
+                continue;
+            }
+        }
+        plain += text[at];
+        at += 1;
+    }
+    if plain != "" {
+        out.append(["text", plain]);
+    }
+    return out;
+}
+
+impl blocks(text: str) -> list[list[str]] {
+    out: list[list[str]] = [];
+    parts = text.split("```");
+    if len(parts) % 2 == 0 {
+        parts = parts[:-2] + [parts[-2] + "```" + parts[-1]];
+    }
+    for (n, part) in enumerate(parts) {
+        if n % 2 == 1 {
+            out.append(["pre", part.strip("\n")]);
+            continue;
+        }
+        words: list[str] = [];
+        points: list[str] = [];
+        lines = part.split("\n");
+        if n > 0 and lines and lines[0].strip() == "" {
+            lines = lines[1:];
+        }
+        if n < len(parts) - 1 and lines and lines[-1].strip() == "" {
+            lines = lines[:-1];
+        }
+        for l in lines {
+            if l.startswith("- ") and l[2:].strip() != "" {
+                if words {
+                    out.append(["text", "\n".join(words)]);
+                    words = [];
+                }
+                points.append(l[2:]);
+                continue;
+            }
+            if points {
+                out.append(["list", "\n".join(points)]);
+                points = [];
+            }
+            words.append(l);
+        }
+        if points {
+            out.append(["list", "\n".join(points)]);
+        }
+        if words {
+            out.append(["text", "\n".join(words)]);
+        }
+    }
+    return out;
+}
+
 impl left_of(since: float, until: float, now: float) -> float {
     if until <= since {
         return 0.0;
     }
     return max(0.0, min(1.0, (until - now) / (until - since)));
-}
-
-impl spread(spots: list[float], gap: float) -> list[float] {
-    out = sorted(spots);
-    for i in range(1, len(out)) {
-        if out[i] < out[i - 1] + gap {
-            out[i] = out[i - 1] + gap;
-        }
-    }
-    limit = 1.0;
-    for i in range(len(out) - 1, -1, -1) {
-        if out[i] > limit {
-            out[i] = limit;
-        }
-        limit = out[i] - gap;
-    }
-    return out;
 }
 
 impl jumbo(text: str) -> bool {

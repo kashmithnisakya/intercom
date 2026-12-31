@@ -32,7 +32,7 @@ Run all four of `fmt --fix`, both checks and `test` before a commit. `.github/wo
 | `core/` | The kept graph (`book`), the in-memory hub of listeners and live calls (`hub`), posting and signalling (`relay`) |
 | `svc/` | The endpoints a page calls: `people`, `lines`, `calls`, `feed` |
 | `pages/index.jac` | The one page: state, the feed loop, every action |
-| `ui/` | The parts the page is drawn with, in two layers of `archwire.jac`: `parts` (what every view shares) and `views` (a region of the page each). `bits` holds what every view shares (faces, state icons, error words), `sheet` everything that opens over the page, `mesh` the call wiring. Icons come from `lucide-react` |
+| `ui/` | The parts the page is drawn with, in two layers of `archwire.jac`: `parts` (what every view shares) and `views` (a region of the page each). `bits` holds what every view shares (faces, state icons, error words), `sheet` everything that opens over the page, `mesh` the call wiring, `shelf` what the browser remembers. Icons come from `lucide-react` |
 | `styles/site.css` | All the styling. Colours are variables at the top, for light and for dark. A `tone-<state>` class sets a whereabouts colour for what is inside it |
 
 A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
@@ -52,7 +52,7 @@ A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 - **Validate before changing the graph.** An endpoint that raises after it has changed the graph is rolled back, and calls in flight are run again. Raise `RemoteRejected(detail=...)` first, change things after.
 - Each call runs on its own thread and globals are shared. The hub's state is guarded by its lock; keep it that way.
 - The hub (who is listening, which calls are live) is memory only. Do not add anything that assumes two instances can see each other.
-- Whether a person is reachable is decided by `rules.reachable(state, until, now)`, always with the current time, because a state ends by itself. Posts to someone unreachable are sent with `quiet=True`, and they are not rung. Any new kind of notification must follow the same rule.
+- Whether a person is reachable is decided by `rules.reachable(state, until, now)`, always with the current time, because a state ends by itself. Posts to someone unreachable are sent with `quiet=True`, and they are not rung. Any new kind of notification must follow the same rule. A call on a channel rings nobody until a person in it asks (`call_ring`).
 - A direct line must stay reachable only through its two members' `Sits` edges. Never connect one to the shared root.
 
 ## Page rules
@@ -61,11 +61,12 @@ A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 - Everything the feed delivers goes through `Desk.take`, which says what happened. Put new signal handling there and test it in `desk.jac`.
 - Times shown are the server's: use `clock()` (the page's time plus `desk.skew`), not `now_s()` alone.
 - Where the page is lives in the address: nothing for home, `#board`, `#line=<id>`, `#call`. Move with `go(...)`, never by setting `at`, so that back, forward and reload keep working. On a phone, home is the list.
-- One thing at a time is open over the page (`over`). Show it in a `Sheet`, which keeps the keyboard inside, closes on Escape or a click away, and gives the focus back.
+- A line is marked read only through `read_open`, which checks that someone is there: the page has the focus, the thread is at its end, and something moved in the last minute.
+- One thing at a time is open over the page (`over`). Show it in a `Sheet`, which keeps the keyboard inside, closes on Escape or a click away, and gives the focus back. A sheet is a modal dialog, so what must stay usable over it (rings, the toast) is drawn in its `above`.
 - A coroutine does not start until it is awaited. State that a redraw needs must be set before the `await`, not inside what is awaited.
 - Colour is for people's states and for what can be pressed; everything else is grey. Text must reach 4.5:1 on its background in both themes, and a button with only an icon needs an `aria-label`.
 - An error is shown with `told(e)`, not `e.detail`: a lost connection has no words a person can use.
-- JavaScript values are held as `any`. JavaScript's `null` is `JsNull` (from `js`), not `None`; test for both.
+- JavaScript values are held as `any`. JavaScript's `null` is `JsNull` (from `js`), not `None`; test for both. Read a browser class with `Reflect.get(window, "Name")`: `getattr` gives a wrapped function without its static members.
 
 ## The call wiring (`ui/mesh.jac`)
 

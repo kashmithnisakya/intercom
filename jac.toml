@@ -17,6 +17,10 @@ plugin = "pgstore"
 [store.pgstore]
 schema = "intercom"
 
+[auth.accounts]
+register_per_client = 100
+login_per_client = 300
+
 [npm."eco/web"]
 private = true
 type = "module"

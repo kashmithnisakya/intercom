@@ -6,6 +6,7 @@ impl Desk.absorb(h: Hello, now: float) {
     self.calls = {c.line: c for c in h.calls};
     self.rings = [r for r in self.rings if r.line in self.calls];
     self.ice = h.ice;
+    self.invite = h.invite;
     self.skew = h.now - now;
     if h.digest is not None and h.digest.missed {
         self.digest = h.digest;
@@ -45,12 +46,24 @@ impl Desk.unread(l: Line) -> int {
     return max(0, l.total - l.read) if l.joined else 0;
 }
 
-impl Desk.unread_all -> int {
+impl Desk.loud(l: Line) -> int {
+    waiting = self.unread(l);
+    return waiting if l.kind == "direct" else min(l.asked, waiting);
+}
+
+impl Desk.loud_all -> int {
     total = 0;
     for l in self.lines.values() {
-        total += self.unread(l);
+        total += self.loud(l);
     }
     return total;
+}
+
+impl Desk.saw(l: Line, upto: int) {
+    l.read = max(l.read, upto);
+    if l.read >= l.total {
+        l.asked = 0;
+    }
 }
 
 impl Desk.ordered(kind: str) -> list[Line] {
@@ -125,10 +138,11 @@ impl Desk.take_post(sig: Signal, e: Entry) -> str {
         del self.typing[e.line][e.author];
     }
     if e.author == self.me {
-        if e.seq > l.read {
-            l.read = e.seq;
-        }
+        self.saw(l, e.seq);
         return "mine";
+    }
+    if l.kind != "direct" and mentions(e.text, self.me) {
+        l.asked += 1;
     }
     if e.kind == "callend" and l.read >= e.seq - 1 {
         l.read = max(l.read, e.seq);
@@ -160,6 +174,12 @@ impl Desk.take_call(c: Call) -> str {
 impl Desk.take(sig: Signal, now: float) -> str {
     if sig.kind == "post" and sig.post is not None {
         return self.take_post(sig, sig.post);
+    }
+    if sig.kind == "edit" and sig.post is not None {
+        changed = sig.post;
+        had = self.said.get(sig.line, []);
+        self.said[sig.line] = [changed if e.seq == changed.seq else e for e in had];
+        return "edit";
     }
     if sig.kind == "person" and sig.person is not None {
         self.people[sig.person.handle] = sig.person;
@@ -240,17 +260,23 @@ impl Desk.clear {
     self.typing = {};
     self.digest = None;
     self.ice = "[]";
+    self.invite = "";
     self.skew = 0.0;
 }
 
-impl Desk.roster -> list[Person] {
-    talked: list[Person] = [];
+impl Desk.talked -> list[Person] {
+    found: list[Person] = [];
     for l in self.ordered("direct") {
         who = self.person(self.peer(l));
         if l.last_at > 0.0 and who.handle != self.me {
-            talked.append(who);
+            found.append(who);
         }
     }
+    return found;
+}
+
+impl Desk.roster -> list[Person] {
+    talked = self.talked();
     known = {p.handle for p in talked};
     rest = [
         p

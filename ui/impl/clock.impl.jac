@@ -43,10 +43,25 @@ impl back_at(until: float, now: float) -> str {
     return short_day(until);
 }
 
-impl morning_of(day: str) -> float {
-    d: any = new(Date, day + "T09:00:00");
+impl at_time(day: str, hm: str) -> float {
+    d: any = new(Date, day + "T" + hm + ":00");
     at: float = d.getTime() / 1000.0;
-    return at;
+    return at if at == at else 0.0;
+}
+
+impl hm_of(at: float) -> str {
+    d: any = new(Date, at * 1000.0);
+    h: int = d.getHours();
+    m: int = d.getMinutes();
+    return f"{h:02d}:{m:02d}";
+}
+
+impl next_at(hm: str, now: float) -> float {
+    if hm == "" {
+        return 0.0;
+    }
+    at = at_time(day_after(now, 0), hm);
+    return at if at > now else at_time(day_after(now, 1), hm);
 }
 
 impl day_after(now: float, days: int) -> str {

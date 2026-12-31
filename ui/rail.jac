@@ -1,7 +1,7 @@
-"""The sidebar: the caller and where they are, the way to find anything, the board,
-their lines and people."""
+"""The way around: a rail with messages, the board, search and the caller, and the list
+of lines and people beside it."""
 
-import from "lucide-react" { ChevronsUpDown, Hash, MapPin, Plus, Search }
+import from "lucide-react" { Hash, MapPin, MessageSquare, Plus, Search }
 
 glob SHOWN: int = 14;
 
@@ -15,8 +15,10 @@ def:pub Rail(
     show_line: Callable[[str], Coroutine[any, any, None]],
     show_person: Callable[[str], Coroutine[any, any, None]],
     show_board: Callable[[], None],
+    show_talk: Callable[[], None],
     open_over: Callable[[str], None],
     browse_lines: Callable[[], Coroutine[any, any, None]],
+    foot: any,
 ) -> JsxElement;
 
 def:pub PersonRow(
