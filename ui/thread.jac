@@ -4,11 +4,11 @@ say more."""
 import from js { JsNull }
 import from "lucide-react" {
     ArrowDown,
-    ArrowUp,
     BellOff,
     ChevronLeft,
     Hash,
     Phone,
+    SendHorizontal,
     UserCheck,
     Users,
     Video,
@@ -23,6 +23,16 @@ def names_of(desk: Desk, handles: list[str]) -> str;
 def runs_on(a: Entry, b: Entry) -> bool;
 
 def:pub Bubble(desk: Desk, text: str) -> JsxElement;
+
+def:pub Said(
+    desk: Desk,
+    who: Person,
+    text: str,
+    at: float,
+    first: bool,
+    tags: str,
+    show_person: Callable[[str], Coroutine[any, any, None]],
+) -> JsxElement;
 
 def rows_of(
     desk: Desk,

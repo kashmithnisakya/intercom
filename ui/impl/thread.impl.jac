@@ -40,6 +40,33 @@ impl Bubble(desk: Desk, text: str) -> JsxElement {
     </div>;
 }
 
+impl Said(
+    desk: Desk,
+    who: Person,
+    text: str,
+    at: float,
+    first: bool,
+    tags: str,
+    show_person: Callable[[str], Coroutine[any, any, None]],
+) -> JsxElement {
+    when = <time>{hhmm(at) if at > 0.0 else "Sending…"}</time>;
+    return <article className={"said" + (" said-first" if first else "") + tags}>
+        <span className="said-side">
+            {<button
+                aria-label={"Message " + who.name}
+                tabIndex={-1}
+                onClick={lambda { show_person(who.handle) }}
+            ><Face who={who} size={36} /></button>
+                if first
+                else when if at > 0.0 else None}
+        </span>
+        <div className="said-col">
+            {<p className="said-who"><b>{who.name}</b>{when}</p> if first else None}
+            <Bubble desk={desk} text={text} />
+        </div>
+    </article>;
+}
+
 impl rows_of(
     desk: Desk,
     entries: list[Entry],
@@ -63,15 +90,10 @@ impl rows_of(
     first_new = news[0] if news else 0;
     for (i, e) in enumerate(entries) {
         prev = entries[i - 1] if i > 0 else None;
-        after = entries[i + 1] if i + 1 < len(entries) else None;
-        gap = prev is None
-            or e.at - prev.at > 1800.0
-            or day_key(e.at) != day_key(prev.at);
+        gap = prev is None or day_key(e.at) != day_key(prev.at);
         if gap {
             out.append(
-                <p key={f"t{e.seq}"} className="when"><b>{stamp(e.at, now)}</b> {hhmm(
-                        e.at
-                    )}</p>,
+                <p key={f"t{e.seq}"} className="when"><b>{stamp(e.at, now)}</b></p>
             );
         }
         if e.seq == first_new {
@@ -108,35 +130,18 @@ impl rows_of(
             continue;
         }
         first = gap or prev is None or e.seq == first_new or not runs_on(prev, e);
-        last = after is None
-            or not runs_on(e, after)
-            or after.seq == first_new
-            or after.at - e.at > 1800.0
-            or day_key(after.at) != day_key(e.at);
+        at_me = not mine and group and mentions(e.text, desk.me);
         out.append(
-            <article
+            <Said
                 key={e.seq}
-                className={"said" + (" said-mine" if mine else "") + (" said-first" if first else "") + (" said-last" if last else "") + (" said-in" if e.seq > settled else "") + (" said-at" if not mine and group and mentions(e.text, desk.me) else "")}
-            >
-                {<span className="said-face">
-                    {<button
-                        aria-label={"Message " + who.name}
-                        tabIndex={-1}
-                        onClick={lambda { show_person(e.author) }}
-                    ><Face who={who} size={28} /></button>
-                        if last
-                        else None}
-                </span>
-                    if group and not mine
-                    else None}
-                <div className="said-col">
-                    {<b className="said-who">{who.name}</b>
-                        if group and not mine and first
-                        else None}
-                    <Bubble desk={desk} text={e.text} />
-                </div>
-                <time>{hhmm(e.at)}</time>
-            </article>,
+                desk={desk}
+                who={who}
+                text={e.text}
+                at={e.at}
+                first={first}
+                tags={(" said-in" if e.seq > settled else "") + (" said-at" if at_me else "")}
+                show_person={show_person}
+            />,
         );
     }
     return out;
@@ -146,15 +151,14 @@ impl Opening(desk: Desk, line: Line, now: float) -> JsxElement {
     if line.kind == "direct" {
         who = desk.person(desk.peer(line));
         return <div className="opening">
-            <Face who={who} size={88} badge={True} />
+            <Face who={who} size={56} badge={True} />
             <h3>{who.name}</h3>
             <p>@{who.handle}</p>
             <p>This is the start of your conversation.</p>
         </div>;
     }
     return <div className="opening">
-        <span className="hash hash-big"><Hash size={38} aria-hidden="true" /></span>
-        <h3>{line.name}</h3>
+        <h3>#{line.name}</h3>
         {<p>{line.topic}</p> if line.topic != "" else None}
         <p>This is the start of the line. Everyone on it can read what you say here.</p>
     </div>;
@@ -205,6 +209,10 @@ impl Thread(
         if e.author == desk.me and e.seq > (base.current or 0)
     ];
     ghosts = [t for t in waiting if t not in sent];
+    follows = len(entries) > 0
+        and entries[-1].author == desk.me
+        and entries[-1].kind == "text"
+        and now - entries[-1].at < 300.0;
     tail = draft.split(" ")[-1].split("\n")[-1];
     asked = tail[1:].lower()
         if not direct and tail.startswith("@") and not hushed
@@ -374,7 +382,7 @@ impl Thread(
             <button className="bar-title" title="Details" onClick={about}>
                 {<Face
                     who={peer}
-                    size={36}
+                    size={28}
                     badge={True}
                     left={left_of(peer.since, peer.until, now) if peer.state != "in" and peer.until > 0.0 else -1.0}
                 />
@@ -451,12 +459,16 @@ impl Thread(
                     show_person,
                 )}
                 {[
-                    <article
+                    <Said
                         key={f"g{n}"}
-                        className="said said-mine said-first said-last said-in said-wait"
-                    >
-                        <div className="said-col"><Bubble desk={desk} text={t} /></div>
-                    </article>
+                        desk={desk}
+                        who={desk.myself()}
+                        text={t}
+                        at={0.0}
+                        first={n == 0 and not follows}
+                        tags=" said-in said-wait"
+                        show_person={show_person}
+                    />
                     for (n, t) in enumerate(ghosts)
                 ]}
                 {<p className="typing" aria-live="polite"><span
@@ -539,7 +551,7 @@ impl Thread(
                         disabled={draft.strip() == ""}
                         onMouseDown={lambda (e: any) { e.preventDefault(); }}
                         onClick={submit}
-                    ><ArrowUp size={18} strokeWidth={2.6} aria-hidden="true" /></button>
+                    ><SendHorizontal size={18} aria-hidden="true" /></button>
                 </div>
             </footer>
         </div>

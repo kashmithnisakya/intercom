@@ -27,8 +27,6 @@ def pieces(text: str) -> list[str];
 
 def left_of(since: float, until: float, now: float) -> float;
 
-def spread(spots: list[float], gap: float) -> list[float];
-
 def jumbo(text: str) -> bool;
 
 def handle_from(name: str) -> str;
@@ -92,13 +90,6 @@ test "what is left of a state runs from one to nothing" {
     assert left_of(0.0, 100.0, 200.0) == 0.0;
     assert left_of(50.0, 100.0, 10.0) == 1.0;
     assert left_of(0.0, 0.0, 10.0) == 0.0;
-}
-
-test "marks on a track are spread so none covers another" {
-    assert spread([0.5, 0.1], 0.25) == [0.1, 0.5];
-    assert spread([0.5, 0.5], 0.25) == [0.5, 0.75];
-    assert spread([1.0, 1.0, 1.0], 0.25) == [0.5, 0.75, 1.0];
-    assert spread([], 0.25) == [];
 }
 
 test "a message of a few emoji is shown large, and words are not" {

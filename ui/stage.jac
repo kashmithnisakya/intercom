@@ -4,7 +4,7 @@ and everyone's sound."""
 import from js { JsNull }
 import from "lucide-react" {
     Maximize2,
-    MessageCircle,
+    MessageSquare,
     Mic,
     MicOff,
     Minimize2,

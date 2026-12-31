@@ -74,24 +74,10 @@ impl Gate(
 
     shown_hint = hint();
     return <main className="gate">
+        <div className="gate-art" aria-hidden="true"><Mark size={320} /></div>
         <div className="gate-in">
-            <Mark size={76} />
-            <h1>Intercom</h1>
+            <h1>{"Create your account" if making else "Sign in to Intercom"}</h1>
             <p className="gate-lead">Messages, calls and whereabouts for your team.</p>
-            <div className={"segs gate-segs" + (" segs-second" if making else "")}>
-                <button
-                    type="button"
-                    aria-pressed={not making}
-                    className={"seg" + ("" if making else " is-on")}
-                    onClick={lambda { turn(False); }}
-                >Sign in</button>
-                <button
-                    type="button"
-                    aria-pressed={making}
-                    className={"seg" + (" is-on" if making else "")}
-                    onClick={lambda { turn(True); }}
-                >Create account</button>
-            </div>
             <form onSubmit={go} noValidate>
                 <div className="fields">
                     {<label>
@@ -160,6 +146,14 @@ impl Gate(
                         else "Create account" if making else "Sign in"}
                 </button>
             </form>
+            <p className="gate-turn">
+                {"Already have an account?" if making else "New here?"}
+                <button
+                    type="button"
+                    className="text-btn"
+                    onClick={lambda { turn(not making); }}
+                >{"Sign in" if making else "Create an account"}</button>
+            </p>
         </div>
     </main>;
 }

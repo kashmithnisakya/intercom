@@ -137,23 +137,6 @@ impl left_of(since: float, until: float, now: float) -> float {
     return max(0.0, min(1.0, (until - now) / (until - since)));
 }
 
-impl spread(spots: list[float], gap: float) -> list[float] {
-    out = sorted(spots);
-    for i in range(1, len(out)) {
-        if out[i] < out[i - 1] + gap {
-            out[i] = out[i - 1] + gap;
-        }
-    }
-    limit = 1.0;
-    for i in range(len(out) - 1, -1, -1) {
-        if out[i] > limit {
-            out[i] = limit;
-        }
-        limit = out[i] - gap;
-    }
-    return out;
-}
-
 impl jumbo(text: str) -> bool {
     words = text.strip();
     if words == "" or len(words) > 6 {

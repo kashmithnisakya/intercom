@@ -243,14 +243,19 @@ impl Desk.clear {
     self.skew = 0.0;
 }
 
-impl Desk.roster -> list[Person] {
-    talked: list[Person] = [];
+impl Desk.talked -> list[Person] {
+    found: list[Person] = [];
     for l in self.ordered("direct") {
         who = self.person(self.peer(l));
         if l.last_at > 0.0 and who.handle != self.me {
-            talked.append(who);
+            found.append(who);
         }
     }
+    return found;
+}
+
+impl Desk.roster -> list[Person] {
+    talked = self.talked();
     known = {p.handle for p in talked};
     rest = [
         p

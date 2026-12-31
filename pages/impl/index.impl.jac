@@ -24,6 +24,7 @@ impl page -> JsxPage {
         found: list[Line] = [],
         turn: Ref[int] = Ref(0),
         typed: Ref[float] = Ref(0.0),
+        recent: Ref[str] = Ref(""),
         ticker: Ref[any] = Ref(None),
         ears: Ref[any] = Ref(None);
 
@@ -91,6 +92,7 @@ impl page -> JsxPage {
                 opening[id] = True;
             }
             at = id;
+            recent.current = id;
             asyncio.create_task(open_up(id));
             return;
         }
@@ -167,6 +169,20 @@ impl page -> JsxPage {
 
     def show_board {
         go("board");
+    }
+
+    def on_phone -> bool {
+        narrow: bool = window.matchMedia("(max-width: 760px)").matches;
+        return narrow;
+    }
+
+    def show_talk {
+        lines = desk.ordered("channel");
+        id = recent.current or "";
+        if id not in desk.lines {
+            id = lines[0].id if lines else "";
+        }
+        go("" if on_phone() or id == "" else "line=" + encodeURIComponent(id));
     }
 
     async def earlier(id: str) {
@@ -655,16 +671,17 @@ impl page -> JsxPage {
     onstage = at == "call" and talk is not None;
     bar = (talk is not None and not onstage) or ghost is not None;
     return <div
-        className={"shell tone-" + lamp_of(desk.myself()) + (" shell-home" if at == "" else "") + (" shell-bar" if bar else "") + (" shell-stage" if onstage else "")}
+        className={"shell tone-" + lamp_of(desk.myself()) + (" shell-home" if at == "" else "") + (" shell-board" if at == "board" else "") + (" shell-bar" if bar else "") + (" shell-stage" if onstage else "")}
     >
         <Rail
             desk={desk}
             now={now}
-            at={"board" if at == "" else at}
+            at={"board" if at == "" and not on_phone() else at}
             linked={linked}
             show_line={show_line}
             show_person={show_person}
             show_board={show_board}
+            show_talk={show_talk}
             open_over={open_over}
             browse_lines={browse_lines}
         />
@@ -702,6 +719,7 @@ impl page -> JsxPage {
                         show_person={show_person}
                         dial={dial}
                         go_home={go_up}
+                        set_status={lambda { open_over("you"); }}
                     >
                         <Catchup desk={desk} show_line={show_line} dismiss={dismiss} />
                     </Board>}

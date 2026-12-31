@@ -16,84 +16,37 @@ impl crowd(desk: Desk, group: str) -> list[Person] {
     ];
 }
 
-impl until_words(who: Person, now: float) -> str {
-    if who.until <= 0.0 {
-        return state_label(who.state);
-    }
-    far = who.until - now > AHEAD;
-    return state_label(who.state)
-        + " until "
-        + (short_day(who.until) if far else back_at(who.until, now));
+impl reach_of(desk: Desk, now: float) -> float {
+    soon = desk.due(now, AHEAD);
+    return max(3600.0, (soon[-1].until - now) * 1.12) if soon else 3600.0;
 }
 
-impl Track(
-    desk: Desk, now: float, show_person: Callable[[str], Coroutine[any, any, None]]
-) -> JsxElement | None {
-    soon = desk.due(now, AHEAD)[:7];
-    known = {p.handle for p in soon};
-    later = [p for p in desk.due(now, 1.0e9) if p.handle not in known][:5];
-    if not soon and not later {
-        return None;
+impl Axis(now: float, span: float) -> JsxElement {
+    return <span className="axis" aria-hidden="true">
+        <i>Now</i>
+        {[
+            <i key={t} style={{"left": f"{(t - now) / span * 100.0}%"}}>{hhmm(t)}</i>
+            for t in ticks(now, span)
+        ]}
+    </span>;
+}
+
+impl Back(who: Person, now: float, span: float) -> JsxElement {
+    if who.until <= 0.0 {
+        return <span className="back-by back-open">No time set</span>;
     }
-    span = max(3600.0, (soon[-1].until - now) * 1.12) if soon else 3600.0;
-    spots = spread([(p.until - now) / span for p in soon], 0.13);
-    return <section className="track" aria-label="Back next">
-        <header>
-            <h2>Back next</h2>
-            {<ul className="track-later">
-                {[
-                    <li key={p.handle}>
-                        <button
-                            className={"later tone-" + p.state}
-                            onClick={lambda { show_person(p.handle) }}
-                        >
-                            <Face who={p} size={22} />
-                            <b>{p.name.split(" ")[0]}</b>
-                            <span>{short_day(p.until)}</span>
-                        </button>
-                    </li>
-                    for p in later
-                ]}
-            </ul>
-                if later
-                else None}
-        </header>
-        {<div className="track-run">
-            <i className="track-now" />
-            <span className="track-label track-label-now">Now</span>
-            {[
-                <span
-                    key={t}
-                    className="track-label"
-                    style={{"left": f"{(t - now) / span * 100.0}%"}}
-                >{hhmm(t)}</span>
-                for t in ticks(now, span)
-            ]}
-            {[
-                <button
-                    key={p.handle}
-                    className={"due tone-" + p.state}
-                    style={{"left": f"{spots[i] * 100.0}%"}}
-                    title={where_of(p, now)}
-                    onClick={lambda { show_person(p.handle) }}
-                >
-                    <span className="due-time">{hhmm(p.until)}</span>
-                    <Face
-                        who={p}
-                        size={40}
-                        badge={True}
-                        left={left_of(p.since, p.until, now)}
-                    />
-                    <span className="due-name">
-                        {"You" if p.handle == desk.me else p.name.split(" ")[0]}
-                    </span>
-                </button>
-                for (i, p) in enumerate(soon)
-            ]}
-        </div>
-            if soon
-            else None}
-    </section>;
+    far = who.until - now > AHEAD;
+    part = 100.0 if far else max(1.0, min(100.0, (who.until - now) / span * 100.0));
+    wide = part > 50.0;
+    return <span className="back-by">
+        <i style={{"width": f"{part}%"}} />
+        <b
+            style={{"right": f"calc({100.0 - part}% + 8px)"} if wide else {"left": f"calc({part}% + 8px)"}}
+        >
+            <span className="sr">Back </span>
+            {short_day(who.until) if far else back_at(who.until, now)}
+        </b>
+    </span>;
 }
 
 impl Board(
@@ -102,85 +55,105 @@ impl Board(
     show_person: Callable[[str], Coroutine[any, any, None]],
     dial: Callable[[str], Coroutine[any, any, None]],
     go_home: Callable[[], None],
+    set_status: Callable[[], None],
     children: any,
 ) -> JsxElement {
+    span = reach_of(desk, now);
+    timed = len(desk.due(now, AHEAD)) > 0;
     return <section className="board">
-        <header className="board-head">
+        <header className="bar">
             <button className="back" aria-label="Back" onClick={go_home}>
                 <ChevronLeft size={24} aria-hidden="true" />
             </button>
-            <div><h1>Whereabouts</h1><p>{day_of(now)}</p></div>
+            <h1>Whereabouts</h1>
+            <small>{day_of(now)}</small>
+            <div className="bar-acts">
+                <button
+                    className="btn btn-main"
+                    onClick={set_status}
+                >Set my status</button>
+            </div>
         </header>
-        {children}
-        <Track desk={desk} now={now} show_person={show_person} />
-        {[
-            <section key={group} className="group">
-                <h2>{group}<small>{len(crowd(desk, group))}</small></h2>
-                <div className="cards">
+        <div className="board-in">
+            {children}
+            {[
+                <section key={group} className="group">
+                    <header className="group-head">
+                        <h2>{group}<small>{len(crowd(desk, group))}</small></h2>
+                        {<Axis now={now} span={span} />
+                            if group == "Out" and timed
+                            else None}
+                    </header>
                     {[
-                        <Card
+                        <Row
                             key={p.handle}
                             desk={desk}
                             who={p}
                             now={now}
+                            span={span}
                             show_person={show_person}
                             dial={dial}
                         />
                         for p in crowd(desk, group)
                     ]}
-                </div>
-            </section>
-            for group in ["Available", "Out", "Offline"]
-            if crowd(desk, group)
-        ]}
+                </section>
+                for group in ["Out", "Available", "Offline"]
+                if crowd(desk, group)
+            ]}
+        </div>
     </section>;
 }
 
-impl Card(
+impl Row(
     desk: Desk,
     who: Person,
     now: float,
+    span: float,
     show_person: Callable[[str], Coroutine[any, any, None]],
     dial: Callable[[str], Coroutine[any, any, None]],
 ) -> JsxElement {
     mine = who.handle == desk.me;
     out = who.state != "in";
-    return <article className={"card tone-" + lamp_of(who)}>
-        <Face
-            who={who}
-            size={44}
-            badge={True}
-            left={left_of(who.since, who.until, now) if out and who.until > 0.0 else -1.0}
-        />
-        <div className="card-words">
-            <b>{who.name}{<em>You</em> if mine else None}</b>
-            {<p className="card-back">{until_words(who, now)}</p>
-                if out
-                else <p>@{who.handle}</p>}
-            {<p className="card-note">{who.note}</p> if who.note != "" else None}
+    return <article
+        className={"who tone-" + lamp_of(who) + (" who-out" if out else "")}
+    >
+        <div className="who-name">
+            <Face who={who} size={32} badge={True} />
+            <p>
+                <b>{who.name}{<em>You</em> if mine else None}</b>
+                <small>@{who.handle}</small>
+            </p>
+        </div>
+        <div className="who-place">
+            <p>
+                {<Place lamp={who.state} size={15} /> if out else None}
+                {place_of(who)}
+            </p>
+            {<small>{who.note}</small> if who.note != "" else None}
             {<button
                 className="cover"
                 onClick={lambda { show_person(who.cover) }}
-            ><UserCheck size={13} aria-hidden="true" />{"You are"
+            >{"You are"
                     if who.cover == desk.me
                     else desk.person(who.cover).name.split(" ")[0] + " is"} covering
             </button>
                 if who.cover != ""
                 else None}
         </div>
-        {<div className="card-acts">
+        {<Back who={who} now={now} span={span} /> if out else None}
+        {<div className="who-acts">
             <button
                 className="round"
                 aria-label={"Message " + who.name}
                 title="Message"
                 onClick={lambda { show_person(who.handle) }}
-            ><MessageCircle size={17} aria-hidden="true" /></button>
+            ><MessageSquare size={18} aria-hidden="true" /></button>
             {<button
                 className="round"
                 aria-label={"Call " + who.name}
                 title="Call"
                 onClick={lambda { dial(who.handle) }}
-            ><Phone size={16} aria-hidden="true" /></button>
+            ><Phone size={17} aria-hidden="true" /></button>
                 if not out and who.online
                 else None}
         </div>

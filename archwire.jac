@@ -167,7 +167,7 @@ graph import {
     model ++> ui.rail { Person }
     rules ++> ui.rail { left_of }
     desk ++> ui.rail { Desk }
-    ui.bits ++> ui.rail { Face, lamp_of, place_of, where_of }
+    ui.bits ++> ui.rail { Face, Mark, lamp_of, place_of, where_of }
     ui.clock ++> ui.rail { back_at, back_brief }
     model ++> ui.thread { Entry, Line, Person }
     rules ++> ui.thread { jumbo, left_of, mentions, pieces, state_label }
@@ -175,9 +175,8 @@ graph import {
     ui.bits ++> ui.thread { Face, lamp_of, where_of }
     ui.clock ++> ui.thread { back_at, day_key, hhmm, stamp }
     model ++> ui.board { Person }
-    rules ++> ui.board { left_of, spread, state_label }
     desk ++> ui.board { Desk }
-    ui.bits ++> ui.board { Face, lamp_of, where_of }
+    ui.bits ++> ui.board { Face, Place, lamp_of, place_of }
     ui.clock ++> ui.board { back_at, day_of, hhmm, short_day, ticks }
     model ++> ui.stage { Line, Person }
     rules ++> ui.stage { state_label }

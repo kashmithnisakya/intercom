@@ -60,6 +60,8 @@ obj Desk {
 
     def clear;
 
+    def talked -> list[Person];
+
     def roster -> list[Person];
 
     def find(words: str) -> list[Hit];
@@ -207,7 +209,9 @@ test "people you talk to come first, then who is around, and the rest by name" {
         handle="di", name="Di", online=True, state="lunch", until=500.0
     );
     assert [p.handle for p in d.roster()] == ["cy", "di", "al", "bob"];
+    assert d.talked() == [];
     d.lines["D1"].last_at = 5.0;
+    assert [p.handle for p in d.talked()] == ["bob"];
     assert [p.handle for p in d.roster()] == ["bob", "cy", "di", "al"];
 }
 
