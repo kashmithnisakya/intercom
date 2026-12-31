@@ -1,4 +1,5 @@
-"""What is live and never kept: who is listening, the signals on their way, and the calls in progress."""
+"""What is live and never kept: who is listening, the signals on their way, and the
+calls in progress."""
 
 import queue;
 import threading;

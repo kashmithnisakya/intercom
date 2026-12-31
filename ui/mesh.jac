@@ -1,4 +1,5 @@
-"""The call's wiring in a page: its microphone and camera, and one connection to each other peer."""
+"""The call's wiring in a page: its microphone and camera, and one connection to each
+other peer."""
 
 import asyncio;
 import from js { JsNull }

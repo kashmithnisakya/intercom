@@ -1,7 +1,9 @@
-impl Sheet(label: str, kind: str, close: Callable[[], None], children: any) -> JsxElement {
-    has box: Ref[any] = Ref(None);
-    has going: bool = False;
-    has opener: Ref[any] = Ref(None);
+impl Sheet(
+    label: str, kind: str, close: Callable[[], None], children: any
+) -> JsxElement {
+    has box: Ref[any] = Ref(None),
+        going: bool = False,
+        opener: Ref[any] = Ref(None);
 
     def shut {
         if going {

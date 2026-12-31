@@ -1,4 +1,5 @@
-"""Find anyone or any line from the keyboard: type a few letters, move with the arrows, open with Return."""
+"""Find anyone or any line from the keyboard: type a few letters, move with the arrows,
+open with Return."""
 
 import from js { JsNull }
 import from "lucide-react" { CornerDownLeft, Hash, Search }

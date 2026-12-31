@@ -5,9 +5,9 @@ impl Find(
     show_line: Callable[[str], Coroutine[any, any, None]],
     done: Callable[[], None],
 ) -> JsxElement {
-    has words: str = "";
-    has at: int = 0;
-    has list_box: Ref[any] = Ref(None);
+    has words: str = "",
+        at: int = 0,
+        list_box: Ref[any] = Ref(None);
 
     hits = desk.find(words)[:60];
     chosen = min(at, max(0, len(hits) - 1));
@@ -84,16 +84,22 @@ impl Find(
                 >
                     {<Face who={desk.person(h.id)} size={30} badge={True} />
                         if h.kind == "person"
-                        else <span className="hash"><Hash size={16} aria-hidden="true" /></span>}
+                        else <span className="hash">
+                            <Hash size={16} aria-hidden="true" />
+                        </span>}
                     <b>{h.title}</b>
                     <small>
-                        {where_of(desk.person(h.id), now) if h.kind == "person" else h.detail}
+                        {where_of(desk.person(h.id), now)
+                            if h.kind == "person"
+                            else h.detail}
                     </small>
                     <CornerDownLeft size={14} aria-hidden="true" />
                 </li>
                 for (n, h) in enumerate(hits)
             ]}
         </ul>
-        {<p className="find-none">No one and no line by that name.</p> if not hits else None}
+        {<p className="find-none">No one and no line by that name.</p>
+            if not hits
+            else None}
     </div>;
 }

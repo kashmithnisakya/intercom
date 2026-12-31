@@ -28,7 +28,9 @@ impl pump(mesh: Mesh) {
             try {
                 await call_signal(item[0], item[1], item[2]);
             } except RemoteError as err {
-                console.warn("intercom: a connection note was not passed on", err.detail);
+                console.warn(
+                    "intercom: a connection note was not passed on", err.detail
+                );
             }
         }
     } finally {
@@ -40,7 +42,9 @@ impl track_of(mesh: Mesh, kind: str) -> any {
     if not held(mesh.local) {
         return JsNull;
     }
-    tracks: any = mesh.local.getAudioTracks() if kind == "audio" else mesh.local.getVideoTracks();
+    tracks: any = mesh.local.getAudioTracks()
+        if kind == "audio"
+        else mesh.local.getVideoTracks();
     count: int = tracks.length;
     return tracks[0] if count > 0 else JsNull;
 }
@@ -100,8 +104,12 @@ impl link_to(mesh: Mesh, peer: str) -> Link {
     if link.caller {
         mic: any = track_of(mesh, "audio");
         cam: any = track_of(mesh, "video");
-        voice: any = pc.addTransceiver(mic if held(mic) else "audio", {"direction": "sendrecv"});
-        sight: any = pc.addTransceiver(cam if held(cam) else "video", {"direction": "sendrecv"});
+        voice: any = pc.addTransceiver(
+            mic if held(mic) else "audio", {"direction": "sendrecv"}
+        );
+        sight: any = pc.addTransceiver(
+            cam if held(cam) else "video", {"direction": "sendrecv"}
+        );
         link.voice = voice.sender;
         link.sight = sight.sender;
         asyncio.create_task(ring_up(mesh, link, False));
@@ -201,7 +209,9 @@ impl hear(mesh: Mesh, sender: str, payload: str) {
         if held(desc) {
             if desc.type == "offer" {
                 if link.caller {
-                    console.warn("intercom: an offer came from the side that answers", sender);
+                    console.warn(
+                        "intercom: an offer came from the side that answers", sender
+                    );
                     return;
                 }
                 await answer(mesh, link, desc);
@@ -255,7 +265,10 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
     mesh.ice = ice;
     mesh.problem = "";
     try {
-        both: any = await navigator.mediaDevices.getUserMedia({"audio": True, "video": video});
+        both: any = await navigator.mediaDevices.getUserMedia({
+            "audio": True,
+            "video": video,
+        });
         if mesh.line != line {
             release(both);
             return "";
@@ -276,7 +289,9 @@ impl start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str {
         mesh.local = voice;
         mesh.mic = True;
         mesh.cam = False;
-        mesh.problem = "The camera could not be opened, so this is voice only." if video else "";
+        mesh.problem = "The camera could not be opened, so this is voice only."
+            if video
+            else "";
     } except Exception as err {
         console.debug("intercom: no microphone", err);
         if mesh.line != line {

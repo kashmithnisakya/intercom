@@ -4,13 +4,17 @@ impl word(desk: Desk, piece: str, n: int) -> any {
         handle = named[1:].lower();
         if handle in desk.people {
             return <span key={n}>
-                <b className={"at" + (" at-me" if handle == desk.me else "")}>{named}</b>
+                <b className={"at" + (" at-me" if handle == desk.me else "")}>
+                    {named}
+                </b>
                 {piece[len(named):]}
             </span>;
         }
     }
     if piece.startswith("https://") or piece.startswith("http://") {
-        return <a key={n} href={piece} target="_blank" rel="noreferrer noopener">{piece}</a>;
+        return <a key={n} href={piece} target="_blank" rel="noreferrer noopener">
+            {piece}
+        </a>;
     }
     return piece;
 }
@@ -24,7 +28,10 @@ impl names_of(desk: Desk, handles: list[str]) -> str {
 }
 
 impl runs_on(a: Entry, b: Entry) -> bool {
-    return a.kind == "text" and b.kind == "text" and a.author == b.author and b.at - a.at < 300.0;
+    return a.kind == "text"
+        and b.kind == "text"
+        and a.author == b.author
+        and b.at - a.at < 300.0;
 }
 
 impl Bubble(desk: Desk, text: str) -> JsxElement {
@@ -46,17 +53,25 @@ impl rows_of(
     out: list[any] = [];
     group = line.kind != "direct";
     last_call = max([e.seq for e in entries if e.kind == "call"] + [0]);
-    news = [e.seq for e in entries if e.seq > fresh and e.seq <= settled and e.author != desk.me]
+    news = [
+        e.seq
+        for e in entries
+        if e.seq > fresh and e.seq <= settled and e.author != desk.me
+    ]
         if fresh > 0
         else [];
     first_new = news[0] if news else 0;
     for (i, e) in enumerate(entries) {
         prev = entries[i - 1] if i > 0 else None;
         after = entries[i + 1] if i + 1 < len(entries) else None;
-        gap = prev is None or e.at - prev.at > 1800.0 or day_key(e.at) != day_key(prev.at);
+        gap = prev is None
+            or e.at - prev.at > 1800.0
+            or day_key(e.at) != day_key(prev.at);
         if gap {
             out.append(
-                <p key={f"t{e.seq}"} className="when"><b>{stamp(e.at, now)}</b> {hhmm(e.at)}</p>
+                <p key={f"t{e.seq}"} className="when"><b>{stamp(e.at, now)}</b> {hhmm(
+                        e.at
+                    )}</p>,
             );
         }
         if e.seq == first_new {
@@ -160,18 +175,18 @@ impl Thread(
     typing_now: Callable[[], None],
     go_home: Callable[[], None],
 ) -> JsxElement {
-    has draft: str = drafts.get(line.id, "");
-    has waiting: list[str] = [];
-    has below: int = 0;
-    has more: bool = False;
-    has picked: int = 0;
-    has hushed: bool = False;
-    has box: Ref[any] = Ref(None);
-    has field: Ref[any] = Ref(None);
-    has queue: Ref[any] = Ref(None);
-    has settled: Ref[int] = Ref(0);
-    has base: Ref[int] = Ref(0);
-    has missed: Ref[int] = Ref(0);
+    has draft: str = drafts.get(line.id, ""),
+        waiting: list[str] = [],
+        below: int = 0,
+        more: bool = False,
+        picked: int = 0,
+        hushed: bool = False,
+        box: Ref[any] = Ref(None),
+        field: Ref[any] = Ref(None),
+        queue: Ref[any] = Ref(None),
+        settled: Ref[int] = Ref(0),
+        base: Ref[int] = Ref(0),
+        missed: Ref[int] = Ref(0);
 
     entries = desk.said.get(line.id, []);
     newest = entries[-1].seq if entries else 0;
@@ -184,10 +199,16 @@ impl Thread(
     live = desk.calls.get(line.id);
     typers = desk.typers(line.id, now);
     title = desk.title(line);
-    sent = [e.text for e in entries if e.author == desk.me and e.seq > (base.current or 0)];
+    sent = [
+        e.text
+        for e in entries
+        if e.author == desk.me and e.seq > (base.current or 0)
+    ];
     ghosts = [t for t in waiting if t not in sent];
     tail = draft.split(" ")[-1].split("\n")[-1];
-    asked = tail[1:].lower() if not direct and tail.startswith("@") and not hushed else "";
+    asked = tail[1:].lower()
+        if not direct and tail.startswith("@") and not hushed
+        else "";
     hits: list[Person] = [];
     if tail.startswith("@") and not direct and not hushed {
         crowd = [desk.person(h) for h in line.members if h != desk.me];
@@ -358,7 +379,9 @@ impl Thread(
                     left={left_of(peer.since, peer.until, now) if peer.state != "in" and peer.until > 0.0 else -1.0}
                 />
                     if direct
-                    else <span className="hash"><Hash size={18} aria-hidden="true" /></span>}
+                    else <span className="hash">
+                        <Hash size={18} aria-hidden="true" />
+                    </span>}
                 <span>
                     <h1>{title}</h1>
                     {<small className={"tone-" + lamp_of(peer)}>
@@ -404,26 +427,44 @@ impl Thread(
         </header>
         <div className="talk" ref={box} onScroll={on_scroll} tabIndex={-1}>
             <div className="talk-in" role="log" aria-label={"Messages with " + title}>
-                {<div className="bones" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+                {<div className="bones" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                </div>
                     if loading and not entries
                     else None}
                 {<Opening desk={desk} line={line} now={now} />
                     if not loading and (not entries or desk.whole(line.id))
                     else None}
                 {<p className="more">Loading earlier messages</p> if more else None}
-                {rows_of(desk, entries, line, now, fresh, settled.current or 0, call, show_person)}
+                {rows_of(
+                    desk,
+                    entries,
+                    line,
+                    now,
+                    fresh,
+                    settled.current or 0,
+                    call,
+                    show_person,
+                )}
                 {[
                     <article
                         key={f"g{n}"}
                         className="said said-mine said-first said-last said-in said-wait"
-                    ><div className="said-col"><Bubble desk={desk} text={t} /></div></article>
+                    >
+                        <div className="said-col"><Bubble desk={desk} text={t} /></div>
+                    </article>
                     for (n, t) in enumerate(ghosts)
                 ]}
-                {<p className="typing" aria-live="polite"><span className="dots" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                    </span>{names_of(desk, typers)} {"is" if len(typers) == 1 else "are"} typing
+                {<p className="typing" aria-live="polite"><span
+                        className="dots"
+                        aria-hidden="true"
+                    ><i /><i /><i /></span>{names_of(desk, typers)} {"is"
+                        if len(typers) == 1
+                        else "are"} typing
                 </p>
                     if typers
                     else None}
@@ -459,8 +500,9 @@ impl Thread(
                 {<div className={"hush tone-" + peer.state}>
                     <BellOff size={15} aria-hidden="true" />
                     <p>
-                        <b>{peer.name.split(" ")[0]} is {state_label(peer.state).lower()}{" until "
-                                + back_at(peer.until, now)
+                        <b>{peer.name.split(" ")[0]} is {state_label(
+                                peer.state
+                            ).lower()}{" until " + back_at(peer.until, now)
                                 if peer.until > 0.0
                                 else ""}.</b>
                         {f" “{peer.note}”"

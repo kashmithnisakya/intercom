@@ -10,13 +10,17 @@ impl hhmm(at: float) -> str {
 
 impl day_of(at: float) -> str {
     d: any = new(Date, at * 1000.0);
-    text: str = d.toLocaleDateString([], {"weekday": "long", "day": "numeric", "month": "long"});
+    text: str = d.toLocaleDateString(
+        [], {"weekday": "long", "day": "numeric", "month": "long"}
+    );
     return text;
 }
 
 impl short_day(at: float) -> str {
     d: any = new(Date, at * 1000.0);
-    text: str = d.toLocaleDateString([], {"weekday": "short", "day": "numeric", "month": "short"});
+    text: str = d.toLocaleDateString(
+        [], {"weekday": "short", "day": "numeric", "month": "short"}
+    );
     return text;
 }
 

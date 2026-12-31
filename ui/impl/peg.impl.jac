@@ -20,7 +20,9 @@ impl go_words(state: str, until: float, now: float) -> str {
     if until <= 0.0 {
         return does;
     }
-    return does + " until " + (short_day(until) if state == "leave" else back_at(until, now));
+    return does
+        + " until "
+        + (short_day(until) if state == "leave" else back_at(until, now));
 }
 
 impl You(
@@ -33,13 +35,13 @@ impl You(
     leave: Callable[[], Coroutine[any, any, None]],
     done: Callable[[], None],
 ) -> JsxElement {
-    has picked: str = "";
-    has minutes: int = 0;
-    has day: str = "";
-    has note: str = "";
-    has cover: str = "";
-    has naming: bool = False;
-    has draft: str = "";
+    has picked: str = "",
+        minutes: int = 0,
+        day: str = "",
+        note: str = "",
+        cover: str = "",
+        naming: bool = False,
+        draft: str = "";
 
     def pick(state: str) {
         if picked == state {
@@ -145,7 +147,11 @@ impl You(
                 if me.cover != ""
                 else None}
             <div className="you-acts">
-                <button className="btn btn-main" autoFocus onClick={come_in}>I’m back</button>
+                <button
+                    className="btn btn-main"
+                    autoFocus
+                    onClick={come_in}
+                >I’m back</button>
                 {<button className="btn" onClick={stretch}>15 more minutes</button>
                     if me.until > 0.0
                     else None}
@@ -204,7 +210,9 @@ impl You(
                                 className={"seg" + (" is-on" if minutes == m else "")}
                                 onClick={lambda { minutes = m; }}
                             >
-                                {"Open" if m == 0 else f"{m} min" if m < 60 else f"{m // 60} h"}
+                                {"Open"
+                                    if m == 0
+                                    else f"{m} min" if m < 60 else f"{m // 60} h"}
                             </button>
                             for m in spans_for(picked) + [0]
                         ]}
@@ -219,7 +227,10 @@ impl You(
                 />
                 <label className="pick">
                     <span>Covering for you</span>
-                    <select value={cover} onChange={lambda (e: any) { cover = e.target.value; }}>
+                    <select
+                        value={cover}
+                        onChange={lambda (e: any) { cover = e.target.value; }}
+                    >
                         <option value="">No one</option>
                         {[
                             <option key={p.handle} value={p.handle}>{p.name}</option>
@@ -230,12 +241,17 @@ impl You(
                 <button className="btn btn-tone" type="submit">
                     {go_words(picked, ends, now)}
                 </button>
-                <p className="you-hint">Messages will wait quietly and calls won’t ring you.</p>
+                <p
+                    className="you-hint"
+                >Messages will wait quietly and calls won’t ring you.</p>
             </div>
                 if picked != ""
                 else None}
         </form>
-        <button className="you-leave" onClick={sign_off}><LogOut size={15} aria-hidden="true" />
+        <button className="you-leave" onClick={sign_off}><LogOut
+                size={15}
+                aria-hidden="true"
+            />
             Sign out
         </button>
     </div>;

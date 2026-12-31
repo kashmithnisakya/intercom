@@ -28,7 +28,13 @@ impl where_of(who: Person, now: float) -> str {
 }
 
 impl Mark(size: int = 28) -> JsxElement {
-    return <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    return <svg
+        className="mark"
+        width={size}
+        height={size}
+        viewBox="0 0 64 64"
+        aria-hidden="true"
+    >
         <rect className="mark-case" width="64" height="64" rx="15" />
         {[
             <circle
@@ -66,7 +72,9 @@ impl Place(lamp: str, size: int = 16) -> JsxElement | None {
     return None;
 }
 
-impl Face(who: Person, size: int = 32, badge: bool = False, left: float = -1.0) -> JsxElement {
+impl Face(
+    who: Person, size: int = 32, badge: bool = False, left: float = -1.0
+) -> JsxElement {
     lamp = lamp_of(who);
     glyph = badge and size >= 40 and lamp != "in" and lamp != "off";
     name = who.name if who.name != "" else who.handle;

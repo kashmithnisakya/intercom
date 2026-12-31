@@ -1,4 +1,5 @@
-"""The whereabouts board: who is back next on a track of the hours ahead, and everyone under where they are."""
+"""The whereabouts board: who is back next on a track of the hours ahead, and everyone
+under where they are."""
 
 import from "lucide-react" { ChevronLeft, MessageCircle, Phone, UserCheck }
 

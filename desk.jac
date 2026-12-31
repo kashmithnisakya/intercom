@@ -1,4 +1,5 @@
-"""What a page knows of the line: its people, lines, what was said, calls and rings, folded in signal by signal."""
+"""What a page knows of the line: its people, lines, what was said, calls and rings,
+folded in signal by signal."""
 
 obj Hit {
     has kind: str,
@@ -84,16 +85,22 @@ test "posts count as unread, are kept in order, and say how loud they are" {
     d.keep([Entry(seq=2, line="L1", author="bob", text="two", at=2.0)], "L1");
     said = d.take(
         Signal(
-            kind="post", line="L1", post=Entry(seq=4, line="L1", author="bob", text="hi", at=5.0)
+            kind="post",
+            line="L1",
+            post=Entry(seq=4, line="L1", author="bob", text="hi", at=5.0),
         ),
         0.0,
     );
     assert said == "post" and d.lines["L1"].total == 4 and d.unread(d.lines["L1"]) == 3;
     assert [e.seq for e in d.said["L1"]] == [2, 4];
     d.keep([Entry(seq=1, line="L1", author="amy", text="one", at=1.0)], "L1");
-    assert [e.seq for e in d.said["L1"]] == [1, 2, 4] and d.whole("L1") and d.earliest("L1") == 1;
+    assert [e.seq for e in d.said["L1"]] == [1, 2, 4]
+        and d.whole("L1")
+        and d.earliest("L1") == 1;
     loud = Signal(
-        kind="post", line="L1", post=Entry(seq=5, line="L1", author="bob", text="@amy", at=6.0)
+        kind="post",
+        line="L1",
+        post=Entry(seq=5, line="L1", author="bob", text="@amy", at=6.0),
     );
     assert d.take(loud, 0.0) == "direct";
     held = Signal(
@@ -104,11 +111,15 @@ test "posts count as unread, are kept in order, and say how loud they are" {
     );
     assert d.take(held, 0.0) == "quiet";
     mine = Signal(
-        kind="post", line="L1", post=Entry(seq=6, line="L1", author="amy", text="me", at=8.0)
+        kind="post",
+        line="L1",
+        post=Entry(seq=6, line="L1", author="amy", text="me", at=8.0),
     );
     assert d.take(mine, 0.0) == "mine" and d.unread(d.lines["L1"]) == 0;
     lost = Signal(
-        kind="post", line="ZZ", post=Entry(seq=1, line="ZZ", author="bob", text="?", at=9.0)
+        kind="post",
+        line="ZZ",
+        post=Entry(seq=1, line="ZZ", author="bob", text="?", at=9.0),
     );
     assert d.take(lost, 0.0) == "unknown";
 }
@@ -116,18 +127,27 @@ test "posts count as unread, are kept in order, and say how loud they are" {
 test "calls, rings and members follow their signals" {
     d = a_desk();
     ring = Call(line="D1", starter="bob", peers=["bob"]);
-    assert d.take(Signal(kind="ring", line="D1", sender="bob", call=ring), 0.0) == "ring";
+    assert d.take(Signal(kind="ring", line="D1", sender="bob", call=ring), 0.0)
+        == "ring";
     assert len(d.rings) == 1 and d.in_call() == "";
     d.take(Signal(kind="call", line="D1", call=ring), 0.0);
     assert len(d.rings) == 1 and "D1" in d.calls;
     d.take(
-        Signal(kind="call", line="D1", call=Call(line="D1", starter="bob", peers=["bob", "amy"])),
+        Signal(
+            kind="call",
+            line="D1",
+            call=Call(line="D1", starter="bob", peers=["bob", "amy"]),
+        ),
         0.0,
     );
     assert d.in_call() == "D1" and d.rings == [];
-    d.take(Signal(kind="call", line="D1", call=Call(line="D1", peers=[], live=False)), 0.0);
+    d.take(
+        Signal(kind="call", line="D1", call=Call(line="D1", peers=[], live=False)), 0.0
+    );
     assert d.in_call() == "" and "D1" not in d.calls;
-    over = Entry(seq=1, line="D1", author="bob", text="The call ended.", at=9.0, kind="callend");
+    over = Entry(
+        seq=1, line="D1", author="bob", text="The call ended.", at=9.0, kind="callend"
+    );
     assert d.take(Signal(kind="post", line="D1", post=over), 0.0) == "quiet";
     assert d.unread(d.lines["D1"]) == 0;
     d.take(Signal(kind="join", line="L1", sender="cy"), 0.0);
@@ -140,12 +160,15 @@ test "calls, rings and members follow their signals" {
         and "L1" not in d.lines;
 }
 
-test "states run out on the page too, a gap in what was kept is mended, and a desk can be cleared" {
+test "states run out on the page too, a gap in what was kept is mended, and a desk can "
+    "be cleared" {
     d = a_desk();
     d.people["bob"].state = "lunch";
     d.people["bob"].until = 50.0;
     assert not d.lapse(40.0) and d.people["bob"].state == "lunch";
-    assert not d.lapse(60.0) and d.people["bob"].state == "in" and d.people["bob"].until == 0.0;
+    assert not d.lapse(60.0)
+        and d.people["bob"].state == "in"
+        and d.people["bob"].until == 0.0;
     d.people["amy"].state = "focus";
     d.people["amy"].until = 50.0;
     assert d.lapse(60.0) and d.people["amy"].state == "focus";
@@ -180,7 +203,9 @@ test "people you talk to come first, then who is around, and the rest by name" {
     d = a_desk();
     d.people["cy"] = Person(handle="cy", name="Cy", online=True);
     d.people["al"] = Person(handle="al", name="Al");
-    d.people["di"] = Person(handle="di", name="Di", online=True, state="lunch", until=500.0);
+    d.people["di"] = Person(
+        handle="di", name="Di", online=True, state="lunch", until=500.0
+    );
     assert [p.handle for p in d.roster()] == ["cy", "di", "al", "bob"];
     d.lines["D1"].last_at = 5.0;
     assert [p.handle for p in d.roster()] == ["bob", "cy", "di", "al"];

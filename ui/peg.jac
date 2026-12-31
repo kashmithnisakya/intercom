@@ -1,4 +1,5 @@
-"""The caller's own panel: who they are, stepping out with a time back and someone to cover, and coming back."""
+"""The caller's own panel: who they are, stepping out with a time back and someone to
+cover, and coming back."""
 
 import from "lucide-react" { Check, LogOut, Pencil }
 

@@ -1,4 +1,5 @@
-"""The call, while the caller is in one: its full stage, the small bar it shrinks to, and everyone's sound."""
+"""The call, while the caller is in one: its full stage, the small bar it shrinks to,
+and everyone's sound."""
 
 import from js { JsNull }
 import from "lucide-react" {

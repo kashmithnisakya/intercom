@@ -1,13 +1,15 @@
-impl Gate(enter: Callable[[str], Coroutine[any, any, None]], said: str = "") -> JsxElement {
-    has making: bool = False;
-    has name: str = "";
-    has handle: str = "";
-    has chosen: bool = False;
-    has password: str = "";
-    has shown: bool = False;
-    has busy: bool = False;
-    has tried: bool = False;
-    has problem: str = "";
+impl Gate(
+    enter: Callable[[str], Coroutine[any, any, None]], said: str = ""
+) -> JsxElement {
+    has making: bool = False,
+        name: str = "",
+        handle: str = "",
+        chosen: bool = False,
+        password: str = "",
+        shown: bool = False,
+        busy: bool = False,
+        tried: bool = False,
+        problem: str = "";
 
     wanted = handle if chosen or not making else handle_from(name);
     bad_name = making and name.strip() == "";
@@ -31,7 +33,8 @@ impl Gate(enter: Callable[[str], Coroutine[any, any, None]], said: str = "") -> 
             return "Tell your team what to call you.";
         }
         if bad_handle {
-            return "A username is 3 or more small letters, digits, dots, dashes or underscores."
+            return "A username is 3 or more small letters, digits, dots, dashes or "
+                "underscores."
                 if making
                 else "Enter your username.";
         }
@@ -56,7 +59,10 @@ impl Gate(enter: Callable[[str], Coroutine[any, any, None]], said: str = "") -> 
             if asks is not None {
                 want = "register" if making else "login";
                 ways: list[any] = [a for a in asks.actions if a.name == want];
-                given: dict[str, str] = {"username": wanted.strip(), "password": password};
+                given: dict[str, str] = {
+                    "username": wanted.strip(),
+                    "password": password,
+                };
                 await sign_in_with(ways[0], given);
             }
             await enter(name.strip() if making else "");

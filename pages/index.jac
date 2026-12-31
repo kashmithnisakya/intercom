@@ -1,4 +1,5 @@
-"""The one page: the line itself, for whoever is signed in, and the way in for whoever is not."""
+"""The one page: the line itself, for whoever is signed in, and the way in for whoever
+is not."""
 
 import asyncio;
 import from "@jac/runtime" { RemoteError, sign_out, signed_in }

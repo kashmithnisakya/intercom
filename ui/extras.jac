@@ -1,4 +1,5 @@
-"""What turns up over the page: a ringing call, the catch-up, the book of lines, details and short notices."""
+"""What turns up over the page: a ringing call, the catch-up, the book of lines, details
+and short notices."""
 
 import from "lucide-react" {
     Hash,
@@ -19,7 +20,9 @@ def:pub Rings(
 ) -> JsxElement | None;
 
 def:pub Catchup(
-    desk: Desk, show_line: Callable[[str], Coroutine[any, any, None]], dismiss: Callable[[], None]
+    desk: Desk,
+    show_line: Callable[[str], Coroutine[any, any, None]],
+    dismiss: Callable[[], None],
 ) -> JsxElement | None;
 
 def:pub LineBook(

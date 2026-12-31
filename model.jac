@@ -1,4 +1,5 @@
-"""What crosses between the server and the page: people, lines, entries, calls, and the signals that carry them."""
+"""What crosses between the server and the page: people, lines, entries, calls, and the
+signals that carry them."""
 
 obj Person {
     has handle: str,

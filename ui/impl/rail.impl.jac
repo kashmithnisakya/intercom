@@ -19,7 +19,10 @@ impl Rail(
     everyone = desk.roster();
     return <aside className="side">
         <div className="side-top">
-            <button className={"me tone-" + lamp_of(me)} onClick={lambda { open_over("you"); }}>
+            <button
+                className={"me tone-" + lamp_of(me)}
+                onClick={lambda { open_over("you"); }}
+            >
                 <Face
                     who={me}
                     size={36}
@@ -70,12 +73,16 @@ impl Rail(
                     aria-current={"page" if at == l.id else None}
                     onClick={lambda { show_line(l.id) }}
                 >
-                    <span className="item-icon"><Hash size={16} aria-hidden="true" /></span>
+                    <span className="item-icon">
+                        <Hash size={16} aria-hidden="true" />
+                    </span>
                     <span className="item-name">{l.name}</span>
                     {<i className="live" role="img" aria-label="Call in progress" />
                         if l.id in desk.calls
                         else None}
-                    {<b className="count">{desk.unread(l)}</b> if desk.unread(l) > 0 else None}
+                    {<b className="count">{desk.unread(l)}</b>
+                        if desk.unread(l) > 0
+                        else None}
                 </button>
                 for l in desk.ordered("channel")
             ]}
@@ -125,7 +132,9 @@ impl PersonRow(
         <Face who={who} size={26} badge={True} />
         <span className="item-name">{who.name}</span>
         <span className="sr">{where_of(who, now)}</span>
-        {<i className="live" role="img" aria-label="Call in progress" /> if live else None}
+        {<i className="live" role="img" aria-label="Call in progress" />
+            if live
+            else None}
         {<b className="count">{unread}</b>
             if unread > 0
             else <small className="item-back">
