@@ -21,7 +21,7 @@ exojac fmt --fix .           # format, and move bodies into impl/
 exojac run intercom          # build and serve; needs DATABASE_URL (see README)
 ```
 
-Run all four of `fmt --fix`, both checks and `test` before a commit. A change to the page also needs a run in a real browser (see [Testing](#testing)): the checker does not catch everything, for example an attribute read on a value that may be `None`.
+Run all four of `fmt --fix`, both checks and `test` before a commit. `.github/workflows/ci.yml` runs the same on every pull request, and a build, with the exojac release it names: change that version together with the one in `jac.toml`. A change to the page also needs a run in a real browser (see [Testing](#testing)): the checker does not catch everything, for example an attribute read on a value that may be `None`.
 
 ## Layout
 

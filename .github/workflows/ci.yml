@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXOJAC_VERSION: "0.8.11"
+  EXOJAC_TELEMETRY: "off"
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install exojac
+        run: |
+          set -o pipefail
+          curl -fsSL "https://github.com/exojac/exojac/releases/download/v$EXOJAC_VERSION/install.sh" \
+            | bash -s -- --version "$EXOJAC_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install packages
+        id: packages
+        run: exojac install --frozen
+
+      - name: Check the server
+        run: exojac check intercom
+
+      - name: Check the page
+        if: ${{ !cancelled() && steps.packages.outcome == 'success' }}
+        run: exojac check --space site
+
+      - name: Test
+        if: ${{ !cancelled() && steps.packages.outcome == 'success' }}
+        run: exojac test
+
+      - name: Check the format
+        if: ${{ !cancelled() && steps.packages.outcome == 'success' }}
+        run: exojac fmt --check .
+
+      - name: Build
+        if: ${{ !cancelled() && steps.packages.outcome == 'success' }}
+        run: exojac build intercom
