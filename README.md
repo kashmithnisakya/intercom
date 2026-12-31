@@ -4,7 +4,7 @@ One line for the whole team: messages, one-to-one and group calls, and a board t
 
 Intercom is a small, self-hosted alternative to Slack and Discord for talking inside one organization. It is written in [Jac](https://github.com/exojac/exojac) (the `exojac` toolchain, which was called neojac before 0.8.5), keeps its data in PostgreSQL, and builds into a single program that serves both the API and the web page.
 
-![The whereabouts board](docs/screens/board.png)
+![Intercom in use: the board, a conversation, a three-person call, and the catch-up after stepping out](docs/demo.gif)
 
 ## What it does
 
@@ -18,6 +18,8 @@ Intercom is a small, self-hosted alternative to Slack and Discord for talking in
 | **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. Join from the ring, the line's header, or the note in the conversation. Camera and microphone toggle mid-call, whoever is talking is outlined, and the call shrinks to a small bar while you read or write elsewhere. |
 | **Find** | `⌘K` or `Ctrl K` opens a search over people and lines. Arrows move, Return opens. |
 | **Anywhere** | Light and dark follow the system. On a phone the list and a conversation each take the whole screen, and the browser's back button works. Motion and transparency are reduced when the system asks for it. |
+
+![The whereabouts board](docs/screens/board.png)
 
 | A line | Stepping out |
 |---|---|
