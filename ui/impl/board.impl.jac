@@ -1,6 +1,15 @@
 impl crowd(desk: Desk, group: str) -> list[Person] {
+    if group == "Removed" {
+        return sorted(
+            [p for p in desk.people.values() if p.gone],
+            key=lambda (p: Person) -> str { p.name.lower() },
+        )
+            if desk.myself().admin
+            else [];
+    }
     everyone = sorted(
-        desk.people.values(), key=lambda (p: Person) -> str { p.name.lower() }
+        [p for p in desk.people.values() if not p.gone],
+        key=lambda (p: Person) -> str { p.name.lower() },
     );
     if group == "Available" {
         return [p for p in everyone if lamp_of(p) == "in"];
@@ -56,6 +65,7 @@ impl Board(
     dial: Callable[[str], Coroutine[any, any, None]],
     go_home: Callable[[], None],
     set_status: Callable[[], None],
+    restore: Callable[[str], Coroutine[any, any, None]],
     children: any,
 ) -> JsxElement {
     span = reach_of(desk, now);
@@ -93,11 +103,12 @@ impl Board(
                             span={span}
                             show_person={show_person}
                             dial={dial}
+                            restore={restore}
                         />
                         for p in crowd(desk, group)
                     ]}
                 </section>
-                for group in ["Out", "Available", "Offline"]
+                for group in ["Out", "Available", "Offline", "Removed"]
                 if crowd(desk, group)
             ]}
         </div>
@@ -111,6 +122,7 @@ impl Row(
     span: float,
     show_person: Callable[[str], Coroutine[any, any, None]],
     dial: Callable[[str], Coroutine[any, any, None]],
+    restore: Callable[[str], Coroutine[any, any, None]],
 ) -> JsxElement {
     mine = who.handle == desk.me;
     out = who.state != "in";
@@ -141,6 +153,13 @@ impl Row(
                 else None}
         </div>
         {<Back who={who} now={now} span={span} /> if out else None}
+        {<div className="who-acts who-back">
+            <button className="btn btn-small" onClick={lambda { restore(who.handle) }}>
+                Let back in
+            </button>
+        </div>
+            if who.gone
+            else None}
         {<div className="who-acts">
             <button
                 className="round"
@@ -157,7 +176,7 @@ impl Row(
                 if not out and who.online
                 else None}
         </div>
-            if not mine
+            if not mine and not who.gone
             else None}
     </article>;
 }

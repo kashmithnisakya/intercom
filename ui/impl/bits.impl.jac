@@ -16,6 +16,9 @@ impl lamp_of(who: Person) -> str {
 }
 
 impl place_of(who: Person) -> str {
+    if who.gone {
+        return "Removed from the team";
+    }
     if who.state == "in" {
         return "Available" if who.online else "Offline";
     }

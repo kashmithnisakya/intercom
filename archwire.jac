@@ -43,7 +43,7 @@ graph import {
     edge Placed: parts | views --> pages.index;
 
     model ++> core.book { Entry, Line, Person }
-    rules ++> core.book { direct_key, effective, hue_of, mentions }
+    rules ++> core.book { REMOVED, direct_key, effective, hue_of, mentions, named_in }
     model ++> core.hub { Call, Signal }
     model ++> core.relay { Call, Entry, Person, Signal }
     rules ++> core.relay { reachable }
@@ -55,12 +55,21 @@ graph import {
         member_of,
         members_of,
         person_of,
+        room_of,
         seat,
     }
-    core.hub ++> core.relay { LiveCall, call_view, online, push, push_all }
+    core.hub ++> core.relay {
+        LiveCall,
+        call_view,
+        calls_with,
+        online,
+        push,
+        push_all,
+        quit_call,
+    }
 
-    model ++> svc.people { Digest, Hello, Missed, Person }
-    rules ++> svc.people { effective, known_state, mentions }
+    model ++> svc.people { Digest, Hello, Missed, Person, Signal }
+    rules ++> svc.people { REMOVED, effective, known_state, mentions }
     core.book ++> svc.people {
         Member,
         Room,
@@ -68,16 +77,20 @@ graph import {
         enroll,
         entry_of,
         everyone,
+        is_admin,
         line_of,
         member_of,
         members_of,
         person_of,
         posts_between,
+        room_of,
         rooms_of,
         seat,
+        sit,
+        unsit,
     }
-    core.hub ++> svc.people { call_view, live_calls, online }
-    core.relay ++> svc.people { announce }
+    core.hub ++> svc.people { bar, call_view, live_calls, online, unbar }
+    core.relay ++> svc.people { announce, part_calls, tell_line }
 
     model ++> svc.lines { Entry, Line, Signal }
     rules ++> svc.lines { line_slug }
@@ -92,6 +105,7 @@ graph import {
         line_of,
         member_of,
         open_channel,
+        parted,
         post_at,
         posts_between,
         room_for,
@@ -105,7 +119,7 @@ graph import {
 
     model ++> svc.calls { Call, Signal }
     rules ++> svc.calls { reachable }
-    core.book ++> svc.calls { Room, current, members_of, room_for, room_of }
+    core.book ++> svc.calls { Room, current, members_of, parted, room_for, room_of }
     core.hub ++> svc.calls {
         LiveCall,
         begin_call,
@@ -118,22 +132,24 @@ graph import {
     core.relay ++> svc.calls { end_of_call, post_to, tell_call }
 
     model ++> svc.feed { Signal }
-    core.book ++> svc.feed { member_of, room_of }
-    core.hub ++> svc.feed {
-        calls_with,
-        close_tap,
-        lost_since,
-        online,
-        open_tap,
-        quit_call,
-    }
-    core.relay ++> svc.feed { announce, end_of_call, tell_call }
+    core.book ++> svc.feed { member_of }
+    core.hub ++> svc.feed { close_tap, lost_since, online, open_tap }
+    core.relay ++> svc.feed { announce, part_calls }
 
     model ++> desk { Call, Digest, Entry, Hello, Line, Person, Signal }
     rules ++> desk { mentions }
     model ++> pages.index { Call, Digest, Entry, Hello, Line, Person, Signal }
     desk ++> pages.index { Desk }
-    svc.people ++> pages.index { asks_invite, hello, rename, step_in, step_out }
+    rules ++> pages.index { REMOVED }
+    svc.people ++> pages.index {
+        asks_invite,
+        hello,
+        remove_person,
+        rename,
+        restore_person,
+        step_in,
+        step_out,
+    }
     svc.lines ++> pages.index {
         browse,
         history,

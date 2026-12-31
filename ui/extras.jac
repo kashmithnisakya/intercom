@@ -9,6 +9,7 @@ import from "lucide-react" {
     PhoneMissed,
     PhoneOff,
     UserCheck,
+    UserMinus,
     Video,
     X,
 }
@@ -39,6 +40,8 @@ def:pub About(
     show_person: Callable[[str], Coroutine[any, any, None]],
     call: Callable[[str, bool], Coroutine[any, any, None]],
     quit_line: Callable[[str], Coroutine[any, any, None]],
+    remove: Callable[[str], Coroutine[any, any, None]],
+    restore: Callable[[str], Coroutine[any, any, None]],
     done: Callable[[], None],
 ) -> JsxElement;
 

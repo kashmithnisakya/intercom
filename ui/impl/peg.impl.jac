@@ -173,7 +173,7 @@ impl You(
     out = me.state != "in";
     ends = ends_at() if picked != "" else 0.0;
     others = sorted(
-        [p for p in people if p.handle != me.handle],
+        [p for p in people if p.handle != me.handle and not p.gone],
         key=lambda (p: Person) -> str { p.name.lower() },
     );
     return <div className="you">

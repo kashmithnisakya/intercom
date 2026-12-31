@@ -153,6 +153,7 @@ impl Gate(
                 made = True;
             }
             await enter(name.strip() if making or newcomer else "", code.strip());
+            made = await signed_in();
         } except RemoteError as err {
             problem = told(err);
             if "too many attempts" in problem.lower() {

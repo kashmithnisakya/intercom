@@ -22,12 +22,17 @@ obj LiveCall {
 glob taps: dict[str, list[Tap]] = {},
      gone: dict[str, float] = {},
      live: dict[str, LiveCall] = {},
+     barred: list[str] = [],
      next_tap: int = 0,
      guard: threading.Lock = threading.Lock();
 
 def open_tap(handle: str) -> Tap;
 
 def close_tap(tap: Tap) -> bool;
+
+def bar(handle: str);
+
+def unbar(handle: str);
 
 def online(handle: str) -> bool;
 

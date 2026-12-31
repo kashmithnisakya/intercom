@@ -17,6 +17,10 @@ impl lobby -> Room {
     );
 }
 
+impl is_admin(handle: str) -> bool {
+    return named_in(os.environ.get("INTERCOM_ADMINS", ""), handle);
+}
+
 impl enroll(who: str) -> Member {
     with making {
         known = member_of(who);
@@ -42,6 +46,9 @@ impl current -> Member {
         raise RemoteRejected(
             detail="Say hello first: this caller is not on the line yet."
         );
+    }
+    if known.gone_at > 0.0 {
+        raise RemoteRejected(detail=REMOVED);
     }
     return known;
 }
@@ -101,6 +108,11 @@ impl rooms_of(m: Member) -> list[Room] {
 
 impl members_of(r: Room) -> list[Member] {
     return [r <-:Sits:<-];
+}
+
+impl parted(r: Room) -> bool {
+    return r.kind == "direct"
+        and len([m for m in members_of(r) if m.gone_at > 0.0]) > 0;
 }
 
 impl seat(m: Member, r: Room) -> Sits | None {
@@ -209,7 +221,9 @@ impl person_of(m: Member, online: bool, now: float) -> Person {
         since=m.since,
         until=m.until if away else 0.0,
         cover=m.cover if away else "",
-        online=online,
+        online=online and m.gone_at <= 0.0,
+        admin=is_admin(m.handle) and m.gone_at <= 0.0,
+        gone=m.gone_at > 0.0,
     );
 }
 

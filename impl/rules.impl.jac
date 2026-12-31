@@ -279,3 +279,8 @@ impl initials(name: str) -> str {
     }
     return (words[0][:1] + words[-1][:1]).upper();
 }
+
+impl named_in(names: str, handle: str) -> bool {
+    return handle != ""
+        and handle.lower() in [n.strip().lower() for n in names.split(",")];
+}

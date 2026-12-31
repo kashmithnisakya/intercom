@@ -51,6 +51,7 @@ A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 
 - **Validate before changing the graph.** An endpoint that raises after it has changed the graph is rolled back, and calls in flight are run again. Raise `RemoteRejected(detail=...)` first, change things after.
 - Each call runs on its own thread and globals are shared. The hub's state is guarded by its lock; keep it that way.
+- **A removed member is still a `Member`** (`gone_at`), so that their messages keep a name. Every endpoint starts with `current()`, which refuses them; `hello` and `listen` check for themselves. A new endpoint must do one or the other. Keep them out of any new list of people (`Person.gone`).
 - The hub (who is listening, which calls are live) is memory only. Do not add anything that assumes two instances can see each other.
 - Whether a person is reachable is decided by `rules.reachable(state, until, now)`, always with the current time, because a state ends by itself. Posts to someone unreachable are sent with `quiet=True`, and they are not rung. Any new kind of notification must follow the same rule. A call on a channel rings nobody until a person in it asks (`call_ring`).
 - A direct line must stay reachable only through its two members' `Sits` edges. Never connect one to the shared root.

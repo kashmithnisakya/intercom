@@ -20,6 +20,7 @@ def:pub Board(
     dial: Callable[[str], Coroutine[any, any, None]],
     go_home: Callable[[], None],
     set_status: Callable[[], None],
+    restore: Callable[[str], Coroutine[any, any, None]],
     children: any,
 ) -> JsxElement;
 
@@ -30,4 +31,5 @@ def:pub Row(
     span: float,
     show_person: Callable[[str], Coroutine[any, any, None]],
     dial: Callable[[str], Coroutine[any, any, None]],
+    restore: Callable[[str], Coroutine[any, any, None]],
 ) -> JsxElement;

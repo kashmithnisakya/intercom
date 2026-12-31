@@ -47,11 +47,22 @@ impl leave_line(id: str) -> bool {
     return True;
 }
 
+impl talk_in(me: Member, id: str) -> Room {
+    r = room_for(me, id);
+    if parted(r) {
+        raise RemoteRejected(detail="They are no longer on the team.");
+    }
+    return r;
+}
+
 impl open_direct(handle: str) -> Line {
     me = current();
     other = member_of(handle);
     if other is None {
         raise RemoteRejected(detail="No one here goes by that handle.");
+    }
+    if other.gone_at > 0.0 {
+        raise RemoteRejected(detail="They are no longer on the team.");
     }
     return line_of(direct_between(me, other), me);
 }
@@ -66,7 +77,7 @@ impl history(id: str, before: int = 0, limit: int = 50) -> list[Entry] {
 
 impl say(id: str, text: str) -> Entry {
     me = current();
-    r = room_for(me, id);
+    r = talk_in(me, id);
     words = text.strip()[:4000];
     if words == "" {
         raise RemoteRejected(detail="Say something first.");

@@ -218,6 +218,9 @@ impl Desk.take(sig: Signal, now: float) -> str {
     if sig.kind == "declined" {
         return "declined";
     }
+    if sig.kind == "removed" {
+        return "removed";
+    }
     if sig.kind == "rtc" {
         return "rtc";
     }
@@ -275,13 +278,17 @@ impl Desk.talked -> list[Person] {
     return found;
 }
 
+impl Desk.parted(l: Line) -> bool {
+    return l.kind == "direct" and self.person(self.peer(l)).gone;
+}
+
 impl Desk.roster -> list[Person] {
     talked = self.talked();
     known = {p.handle for p in talked};
     rest = [
         p
         for p in self.people.values()
-        if p.handle != self.me and p.handle not in known
+        if p.handle != self.me and p.handle not in known and not p.gone
     ];
     rest.sort(
         key=lambda (p: Person) -> str {

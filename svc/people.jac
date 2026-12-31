@@ -24,3 +24,9 @@ def:prot step_out(
 ) -> Person;
 
 def:prot step_in -> Digest;
+
+def admin_only -> Member;
+
+def:prot remove_person(handle: str) -> Person;
+
+def:prot restore_person(handle: str) -> Person;
