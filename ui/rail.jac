@@ -18,6 +18,7 @@ def:pub Rail(
     show_talk: Callable[[], None],
     open_over: Callable[[str], None],
     browse_lines: Callable[[], Coroutine[any, any, None]],
+    foot: any,
 ) -> JsxElement;
 
 def:pub PersonRow(

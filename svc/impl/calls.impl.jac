@@ -1,3 +1,22 @@
+impl ring_out(r: Room, c: LiveCall, caller_handle: str) -> int {
+    shown = call_view(c);
+    now = time.time();
+    rung = 0;
+    for m in members_of(r) {
+        if m.handle not in c.peers
+            and online(m.handle)
+            and reachable(m.state, m.until, now)
+        {
+            push(
+                m.handle,
+                Signal(kind="ring", line=c.line, sender=caller_handle, call=shown),
+            );
+            rung += 1;
+        }
+    }
+    return rung;
+}
+
 impl call_start(id: str, video: bool = False) -> Call {
     me = current();
     r = room_for(me, id);
@@ -9,17 +28,21 @@ impl call_start(id: str, video: bool = False) -> Call {
             "Started a video call." if video else "Started a call.",
             "call",
         );
-        shown = call_view(c);
-        now = time.time();
-        for m in members_of(r) {
-            if m.handle != me.handle and reachable(m.state, m.until, now) {
-                push(
-                    m.handle, Signal(kind="ring", line=id, sender=me.handle, call=shown)
-                );
-            }
+        if r.kind == "direct" {
+            ring_out(r, c, me.handle);
         }
     }
     return tell_call(r, c);
+}
+
+impl call_ring(id: str) -> int {
+    me = current();
+    r = room_for(me, id);
+    c = call_in(id);
+    if c is None or me.handle not in c.peers {
+        raise RemoteRejected(detail="Join the call before you ring anyone.");
+    }
+    return ring_out(r, c, me.handle);
 }
 
 impl call_leave(id: str) -> bool {

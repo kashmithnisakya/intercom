@@ -1,5 +1,5 @@
 impl Sheet(
-    label: str, kind: str, close: Callable[[], None], children: any
+    label: str, kind: str, close: Callable[[], None], above: any, children: any
 ) -> JsxElement {
     has box: Ref[any] = Ref(None),
         going: bool = False,
@@ -18,6 +18,10 @@ impl Sheet(
         el = box.current;
         if el is not None and el is not JsNull and not el.open {
             el.showModal();
+            wanted: any = el.querySelector("[data-first]");
+            if wanted is not None and wanted is not JsNull {
+                wanted.focus();
+            }
         }
     }
 
@@ -41,5 +45,5 @@ impl Sheet(
                 shut();
             }
         }}
-    ><div className="sheet-in">{children}</div></dialog>;
+    ><div className="sheet-in">{children}</div>{above}</dialog>;
 }

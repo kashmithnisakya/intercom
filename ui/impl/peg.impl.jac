@@ -25,11 +25,35 @@ impl go_words(state: str, until: float, now: float) -> str {
         + (short_day(until) if state == "leave" else back_at(until, now));
 }
 
+impl Choices(
+    label: str,
+    picks: list[tuple[str, str]],
+    value: str,
+    choose: Callable[[str], Coroutine[any, any, None]],
+) -> JsxElement {
+    return <div className="pick" role="group" aria-label={label}>
+        <span>{label}</span>
+        <div className="segs">
+            {[
+                <button
+                    key={v}
+                    type="button"
+                    aria-pressed={value == v}
+                    className={"seg" + (" is-on" if value == v else "")}
+                    onClick={lambda { choose(v) }}
+                >{words}</button>
+                for (v, words) in picks
+            ]}
+        </div>
+    </div>;
+}
+
 impl You(
     me: Person,
     people: list[Person],
     now: float,
-    step_out: Callable[[str, str, int, float, str], Coroutine[any, any, None]],
+    oncall: bool,
+    step_out: Callable[[str, str, int, float, str], Coroutine[any, any, bool]],
     step_in: Callable[[], Coroutine[any, any, None]],
     rename: Callable[[str], Coroutine[any, any, None]],
     leave: Callable[[], Coroutine[any, any, None]],
@@ -40,6 +64,13 @@ impl You(
         day: str = "",
         note: str = "",
         cover: str = "",
+        at_hm: str = "",
+        editing: bool = False,
+        busy: bool = False,
+        leaving: bool = False,
+        theme: str = recall("theme") or "system",
+        volume: str = recall("volume") or "on",
+        notices: str = notice_state(),
         naming: bool = False,
         draft: str = "";
 
@@ -48,16 +79,68 @@ impl You(
             picked = "";
             return;
         }
+        if editing {
+            note = "";
+            cover = "";
+        }
+        editing = False;
         picked = state;
         minutes = default_minutes(state);
         day = day_after(now, 1) if state == "leave" else "";
+        at_hm = "09:00" if state == "leave" else "";
+    }
+
+    def edit {
+        editing = True;
+        picked = me.state;
+        note = me.note;
+        cover = me.cover;
+        minutes = TIMED if me.until > 0.0 else 0;
+        at_hm = hm_of(me.until) if me.until > 0.0 else "09:00";
+        day = day_after(me.until, 0) if me.until > 0.0 else "";
+    }
+
+    def ends_at -> float {
+        if picked == "leave" {
+            return at_time(day, at_hm or "09:00") if day != "" else 0.0;
+        }
+        if minutes == TIMED {
+            return next_at(at_hm, now);
+        }
+        return now + minutes * 60.0 if minutes > 0 else 0.0;
     }
 
     async def go(e: any) {
         e.preventDefault();
-        until = morning_of(day) if picked == "leave" and day != "" else 0.0;
-        done();
-        await step_out(picked, note, 0 if picked == "leave" else minutes, until, cover);
+        if busy {
+            return;
+        }
+        busy = True;
+        timed = picked == "leave" or minutes == TIMED;
+        done_well = await step_out(
+            picked, note, 0 if timed else minutes, ends_at() if timed else 0.0, cover
+        );
+        busy = False;
+        if done_well {
+            done();
+        }
+    }
+
+    async def choose_theme(v: str) {
+        theme = v;
+        store_up("theme", v);
+        use_theme(v);
+    }
+
+    async def choose_volume(v: str) {
+        volume = v;
+        store_up("volume", v);
+        set_volume(v);
+        blip();
+    }
+
+    async def want_notices {
+        notices = await ask_notice();
     }
 
     async def come_in {
@@ -66,6 +149,10 @@ impl You(
     }
 
     async def sign_off {
+        if oncall and not leaving {
+            leaving = True;
+            return;
+        }
         done();
         await leave();
     }
@@ -84,12 +171,7 @@ impl You(
     }
 
     out = me.state != "in";
-    ends = 0.0;
-    if picked == "leave" {
-        ends = morning_of(day) if day != "" else 0.0;
-    } elif minutes > 0 {
-        ends = now + minutes * 60.0;
-    }
+    ends = ends_at() if picked != "" else 0.0;
     others = sorted(
         [p for p in people if p.handle != me.handle],
         key=lambda (p: Person) -> str { p.name.lower() },
@@ -149,9 +231,10 @@ impl You(
             <div className="you-acts">
                 <button
                     className="btn btn-main"
-                    autoFocus
+                    data-first
                     onClick={come_in}
                 >I’m back</button>
+                <button className="btn" onClick={edit}>Edit</button>
                 {<button className="btn" onClick={stretch}>15 more minutes</button>
                     if me.until > 0.0
                     else None}
@@ -160,12 +243,15 @@ impl You(
             if out
             else None}
         <form onSubmit={go}>
-            <h3 className="you-ask">{"Change to" if out else "Step out"}</h3>
-            <div className="tilesets">
+            <h3 className="you-ask">
+                {"Edit your status" if editing else "Change to" if out else "Step out"}
+            </h3>
+            {<div className="tilesets">
                 {[
                     <button
                         key={s}
                         type="button"
+                        data-first={True if s == "focus" and not out else None}
                         aria-pressed={picked == s}
                         className={"tileset tone-" + s + (" is-on" if picked == s else "")}
                         onClick={lambda { pick(s); }}
@@ -174,6 +260,8 @@ impl You(
                     if s != me.state
                 ]}
             </div>
+                if not editing
+                else None}
             {<div className={"you-form tone-" + picked}>
                 {<div className="you-days">
                     <div className="segs">
@@ -191,31 +279,60 @@ impl You(
                             ]
                         ]}
                     </div>
-                    <input
-                        className="input"
-                        type="date"
-                        aria-label="Back on"
-                        value={day}
-                        min={day_after(now, 1)}
-                        onInput={lambda (e: any) { day = e.target.value; }}
-                    />
+                    <div className="you-until">
+                        <input
+                            className="input"
+                            type="date"
+                            aria-label="Back on"
+                            value={day}
+                            min={day_after(now, 0 if editing else 1)}
+                            onInput={lambda (e: any) { day = e.target.value; }}
+                        />
+                        <input
+                            className="input"
+                            type="time"
+                            aria-label="Back at"
+                            value={at_hm}
+                            onInput={lambda (e: any) { at_hm = e.target.value; }}
+                        />
+                    </div>
                 </div>
                     if picked == "leave"
-                    else <div className="segs">
-                        {[
-                            <button
-                                key={m}
-                                type="button"
-                                aria-pressed={minutes == m}
-                                className={"seg" + (" is-on" if minutes == m else "")}
-                                onClick={lambda { minutes = m; }}
-                            >
-                                {"Open"
-                                    if m == 0
-                                    else f"{m} min" if m < 60 else f"{m // 60} h"}
-                            </button>
-                            for m in spans_for(picked) + [0]
-                        ]}
+                    else <div className="you-days">
+                        <div className="segs segs-fit">
+                            {[
+                                <button
+                                    key={m}
+                                    type="button"
+                                    aria-pressed={minutes == m}
+                                    className={"seg" + (" is-on" if minutes == m else "")}
+                                    onClick={lambda {
+                                        minutes = m;
+                                        if m == TIMED and at_hm == "" {
+                                            at_hm = hm_of(now + 3600.0);
+                                        }
+                                    }}
+                                >
+                                    {"No end time"
+                                        if m == 0
+                                        else "Until…"
+                                            if m == TIMED
+                                            else f"{m} min"
+                                                if m < 60
+                                                else f"{m // 60} h"}
+                                </button>
+                                for m in spans_for(picked) + [TIMED, 0]
+                            ]}
+                        </div>
+                        {<input
+                            className="input"
+                            type="time"
+                            aria-label="Back at"
+                            value={at_hm}
+                            onInput={lambda (e: any) { at_hm = e.target.value; }}
+                        />
+                            if minutes == TIMED
+                            else None}
                     </div>}
                 <input
                     className="input"
@@ -238,8 +355,8 @@ impl You(
                         ]}
                     </select>
                 </label>
-                <button className="btn btn-tone" type="submit">
-                    {go_words(picked, ends, now)}
+                <button className="btn btn-main" type="submit" disabled={busy}>
+                    {"Save" if editing else go_words(picked, ends, now)}
                 </button>
                 <p
                     className="you-hint"
@@ -248,11 +365,38 @@ impl You(
                 if picked != ""
                 else None}
         </form>
-        <button className="you-leave" onClick={sign_off}><LogOut
-                size={15}
-                aria-hidden="true"
+        <section className="you-more" aria-label="This browser">
+            <Choices
+                label="Theme"
+                picks={[("system", "System"), ("light", "Light"), ("dark", "Dark")]}
+                value={theme}
+                choose={choose_theme}
             />
-            Sign out
+            <Choices
+                label="Sounds"
+                picks={[("off", "Off"), ("low", "Quiet"), ("on", "On")]}
+                value={volume}
+                choose={choose_volume}
+            />
+            {<div className="pick">
+                <span>Notifications</span>
+                {<button
+                    className="btn btn-small"
+                    onClick={want_notices}
+                >Turn on</button>
+                    if notices == "default"
+                    else <small>
+                        {"On"
+                            if notices == "granted"
+                            else "Blocked in your browser’s settings"}
+                    </small>}
+            </div>
+                if notices != "none"
+                else None}
+        </section>
+        <button className="you-leave" onClick={sign_off}>
+            <LogOut size={15} aria-hidden="true" />
+            {"Leave the call and sign out" if leaving else "Sign out"}
         </button>
     </div>;
 }

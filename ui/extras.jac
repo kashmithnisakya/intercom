@@ -42,7 +42,44 @@ def:pub About(
     done: Callable[[], None],
 ) -> JsxElement;
 
-def:pub Toast(said: str, clear: Callable[[], None]) -> JsxElement | None;
+def:pub Toast(
+    said: str,
+    act: str,
+    do_it: Callable[[], Coroutine[any, any, None]],
+    clear: Callable[[], None],
+) -> JsxElement | None;
+
+def:pub Ask(
+    desk: Desk,
+    line: Line,
+    now: float,
+    video: bool,
+    call: Callable[[str, bool], Coroutine[any, any, None]],
+    write_to: Callable[[str], Coroutine[any, any, None]],
+    dial: Callable[[str], Coroutine[any, any, None]],
+) -> JsxElement;
+
+async def gear_of(kind: str) -> list[list[str]];
+
+def:pub Gear(
+    mic_id: str,
+    cam_id: str,
+    pick_mic: Callable[[str], Coroutine[any, any, None]],
+    pick_cam: Callable[[str], Coroutine[any, any, None]],
+    done: Callable[[], None],
+) -> JsxElement;
+
+def:pub Steps(
+    lobby: Line | None,
+    invite: str,
+    show_line: Callable[[str], Coroutine[any, any, None]],
+    set_status: Callable[[], None],
+    dismiss: Callable[[], None],
+) -> JsxElement;
+
+def:pub Offer(
+    accept: Callable[[], Coroutine[any, any, None]], dismiss: Callable[[], None]
+) -> JsxElement;
 
 def:pub Ghost(
     title: str,

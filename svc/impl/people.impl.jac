@@ -49,7 +49,25 @@ impl come_back(me: Member, now: float) -> Digest {
     return out;
 }
 
-impl hello -> Hello {
+impl invite_code -> str {
+    return os.environ.get("INTERCOM_INVITE", "").strip();
+}
+
+impl asks_invite -> bool {
+    return invite_code() != "";
+}
+
+impl hello(invite: str = "") -> Hello {
+    code = invite_code();
+    if code != "" and member_of(caller()) is None {
+        if not hmac.compare_digest(invite.strip().encode(), code.encode()) {
+            raise RemoteRejected(
+                detail="That invite code is not right. Ask your team for theirs."
+                    if invite.strip() != ""
+                    else "You need an invite code to join this team.",
+            );
+        }
+    }
     me = enroll(caller());
     now = time.time();
     digest: Digest | None = None;
@@ -65,6 +83,7 @@ impl hello -> Hello {
         calls=[call_view(c) for c in live_calls() if c.line in ids],
         digest=digest,
         ice=os.environ.get("INTERCOM_ICE", ICE_DEFAULT),
+        invite=code,
         now=now,
     );
 }

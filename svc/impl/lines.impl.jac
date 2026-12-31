@@ -79,6 +79,42 @@ impl say(id: str, text: str) -> Entry {
     return made;
 }
 
+impl own_post(me: Member, r: Room, seq: int) -> Post {
+    found = post_at(r, seq);
+    if found is None or found.kind != "text" or found.author != me.handle {
+        raise RemoteRejected(detail="Only your own messages can be changed.");
+    }
+    return found;
+}
+
+impl reword(id: str, seq: int, text: str) -> Entry {
+    me = current();
+    r = room_for(me, id);
+    words = text.strip()[:4000];
+    if words == "" {
+        raise RemoteRejected(detail="Say something, or delete the message.");
+    }
+    p = own_post(me, r, seq);
+    if p.text != words {
+        p.text = words;
+        p.edited = True;
+    }
+    made = entry_of(p, id);
+    tell_line(r, Signal(kind="edit", line=id, sender=me.handle, post=made));
+    return made;
+}
+
+impl unsay(id: str, seq: int) -> Entry {
+    me = current();
+    r = room_for(me, id);
+    p = own_post(me, r, seq);
+    p.text = "";
+    p.kind = "gone";
+    made = entry_of(p, id);
+    tell_line(r, Signal(kind="edit", line=id, sender=me.handle, post=made));
+    return made;
+}
+
 impl mark_read(id: str, seq: int) -> int {
     me = current();
     r = room_for(me, id);

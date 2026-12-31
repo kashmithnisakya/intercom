@@ -28,6 +28,8 @@ obj Mesh {
         mic: bool = True,
         cam: bool = False,
         problem: str = "",
+        mic_id: str = "",
+        cam_id: str = "",
         ready: bool = False,
         out: list[list[str]] = [],
         busy: bool = False,
@@ -65,6 +67,14 @@ def release(stream: any);
 def stop(mesh: Mesh);
 
 async def start(mesh: Mesh, line: str, me: str, ice: str, video: bool) -> str;
+
+def source(id: str) -> any;
+
+def has_mic(mesh: Mesh) -> bool;
+
+async def use_mic(mesh: Mesh, id: str) -> str;
+
+async def use_cam(mesh: Mesh, id: str) -> str;
 
 def set_mic(mesh: Mesh, on: bool);
 

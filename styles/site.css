@@ -267,11 +267,11 @@ svg {
     display: inline-block;
     width: var(--size);
     height: var(--size);
-    --b: max(8px, calc(var(--size) * 0.28));
+    --b: max(8px, round(calc(var(--size) * 0.28), 1px));
 }
 
 .face-glyph {
-    --b: calc(var(--size) * 0.4);
+    --b: round(calc(var(--size) * 0.4), 1px);
 }
 
 .face-disc {
@@ -970,6 +970,7 @@ svg {
 }
 
 .bar small {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1056,6 +1057,7 @@ svg {
 
 .board {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
 }
@@ -1232,7 +1234,7 @@ svg {
 @container (max-width: 700px) {
     .group-head,
     .who {
-        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 92px;
     }
 
     .axis {
@@ -2819,8 +2821,8 @@ svg {
 
 .cut {
     position: fixed;
-    left: 50%;
-    top: 8px;
+    left: calc(50% + (var(--rail-w) + var(--side-w)) / 2);
+    top: 60px;
     z-index: 18;
     display: flex;
     align-items: center;
@@ -2834,6 +2836,19 @@ svg {
     font-size: var(--t-14);
     font-weight: 500;
     transform: translateX(-50%);
+}
+
+.ways-cut .rail-me .face {
+    --tone: #8a909a;
+}
+
+.round-sure {
+    background: var(--stop);
+    color: #fff;
+}
+
+.gate-turn .text-btn:first-child {
+    margin-left: -6px;
 }
 
 .offer {
@@ -2936,6 +2951,10 @@ svg {
 
     .rail-me {
         margin: 0;
+    }
+
+    .cut {
+        left: 50%;
     }
 
     .shell:not(.shell-home) .side,

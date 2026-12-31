@@ -18,6 +18,7 @@ obj Desk {
         typing: dict[str, dict[str, float]] = {},
         digest: Digest | None = None,
         ice: str = "[]",
+        invite: str = "",
         skew: float = 0.0;
 
     def absorb(h: Hello, now: float);
@@ -32,7 +33,11 @@ obj Desk {
 
     def unread(l: Line) -> int;
 
-    def unread_all -> int;
+    def loud(l: Line) -> int;
+
+    def loud_all -> int;
+
+    def saw(l: Line, upto: int);
 
     def ordered(kind: str) -> list[Line];
 
@@ -74,7 +79,7 @@ def a_desk -> Desk;
 test "a desk takes in the hello" {
     d = a_desk();
     assert d.me == "amy" and d.skew == 10.0;
-    assert d.unread(d.lines["L1"]) == 2 and d.unread_all() == 2;
+    assert d.unread(d.lines["L1"]) == 2 and d.loud_all() == 0;
     assert d.title(d.lines["D1"]) == "Bob" and d.title(d.lines["L1"]) == "lobby";
     assert [l.id for l in d.ordered("channel")] == ["L1"];
     found = d.direct_with("bob");
@@ -105,6 +110,7 @@ test "posts count as unread, are kept in order, and say how loud they are" {
         post=Entry(seq=5, line="L1", author="bob", text="@amy", at=6.0),
     );
     assert d.take(loud, 0.0) == "direct";
+    assert d.loud(d.lines["L1"]) == 1 and d.unread(d.lines["L1"]) == 4;
     held = Signal(
         kind="post",
         line="D1",
@@ -112,18 +118,40 @@ test "posts count as unread, are kept in order, and say how loud they are" {
         post=Entry(seq=1, line="D1", author="bob", text="x", at=7.0),
     );
     assert d.take(held, 0.0) == "quiet";
+    assert d.loud(d.lines["D1"]) == 1 and d.loud_all() == 2;
     mine = Signal(
         kind="post",
         line="L1",
         post=Entry(seq=6, line="L1", author="amy", text="me", at=8.0),
     );
     assert d.take(mine, 0.0) == "mine" and d.unread(d.lines["L1"]) == 0;
+    assert d.loud(d.lines["L1"]) == 0;
+    d.saw(d.lines["D1"], 1);
+    assert d.loud_all() == 0;
     lost = Signal(
         kind="post",
         line="ZZ",
         post=Entry(seq=1, line="ZZ", author="bob", text="?", at=9.0),
     );
     assert d.take(lost, 0.0) == "unknown";
+}
+
+test "a changed or deleted message takes the place of what was said" {
+    d = a_desk();
+    d.keep(
+        [
+            Entry(seq=1, line="L1", author="bob", text="tpyo", at=1.0),
+            Entry(seq=2, line="L1", author="bob", text="oops", at=2.0),
+        ],
+        "L1",
+    );
+    fixed = Entry(seq=1, line="L1", author="bob", text="typo", at=1.0, edited=True);
+    assert d.take(Signal(kind="edit", line="L1", post=fixed), 0.0) == "edit";
+    taken = Entry(seq=2, line="L1", author="bob", text="", at=2.0, kind="gone");
+    d.take(Signal(kind="edit", line="L1", post=taken), 0.0);
+    assert [e.text for e in d.said["L1"]] == ["typo", ""];
+    assert d.said["L1"][0].edited and d.said["L1"][1].kind == "gone";
+    assert d.unread(d.lines["L1"]) == 2;
 }
 
 test "calls, rings and members follow their signals" {

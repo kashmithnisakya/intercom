@@ -12,9 +12,11 @@ impl word(desk: Desk, piece: str, n: int) -> any {
         }
     }
     if piece.startswith("https://") or piece.startswith("http://") {
-        return <a key={n} href={piece} target="_blank" rel="noreferrer noopener">
-            {piece}
-        </a>;
+        url = link_in(piece);
+        return <span key={n}>
+            <a href={url} target="_blank" rel="noreferrer noopener">{url}</a>
+            {piece[len(url):]}
+        </span>;
     }
     return piece;
 }
@@ -28,42 +30,192 @@ impl names_of(desk: Desk, handles: list[str]) -> str {
 }
 
 impl runs_on(a: Entry, b: Entry) -> bool {
-    return a.kind == "text"
-        and b.kind == "text"
+    return a.kind in ["text", "gone"]
+        and b.kind in ["text", "gone"]
         and a.author == b.author
         and b.at - a.at < 300.0;
 }
 
+impl inline(desk: Desk, text: str, key: str) -> any {
+    out: list[any] = [];
+    for (n, bit) in enumerate(inked(text)) {
+        if bit[0] == "code" {
+            out.append(<code key={f"{key}-{n}"}>{bit[1]}</code>);
+            continue;
+        }
+        words = [word(desk, piece, m) for (m, piece) in enumerate(pieces(bit[1]))];
+        out.append(
+            <b key={f"{key}-{n}"}>{words}</b>
+                if bit[0] == "bold"
+                else <span key={f"{key}-{n}"}>{words}</span>,
+        );
+    }
+    return out;
+}
+
 impl Bubble(desk: Desk, text: str) -> JsxElement {
+    out: list[any] = [];
+    for (n, block) in enumerate(blocks(text)) {
+        key = f"b{n}";
+        if block[0] == "pre" {
+            out.append(<pre key={key}>{block[1]}</pre>);
+        } elif block[0] == "list" {
+            out.append(
+                <ul key={key}>
+                    {[
+                        <li key={f"{key}-{m}"}>{inline(desk, point, f"{key}-{m}")}</li>
+                        for (m, point) in enumerate(block[1].split("\n"))
+                    ]}
+                </ul>,
+            );
+        } else {
+            out.append(<div key={key}>{inline(desk, block[1], key)}</div>);
+        }
+    }
     return <div className={"bubble" + (" bubble-jumbo" if jumbo(text) else "")}>
-        {[word(desk, piece, n) for (n, piece) in enumerate(pieces(text))]}
+        {out}
     </div>;
 }
 
 impl Said(
     desk: Desk,
-    who: Person,
-    text: str,
-    at: float,
+    e: Entry,
     first: bool,
     tags: str,
+    reword: Callable[[str, int, str], Coroutine[any, any, bool]] | None,
+    unsay: Callable[[str, int], Coroutine[any, any, bool]] | None,
     show_person: Callable[[str], Coroutine[any, any, None]],
 ) -> JsxElement {
-    when = <time>{hhmm(at) if at > 0.0 else "Sending…"}</time>;
-    return <article className={"said" + (" said-first" if first else "") + tags}>
+    has editing: bool = False,
+        draft: str = "",
+        copied: bool = False,
+        sure: bool = False;
+
+    who = desk.person(e.author);
+    gone = e.kind == "gone";
+    mine = e.author == desk.me;
+    when = <time>{hhmm(e.at) if e.at > 0.0 else "Sending…"}</time>;
+
+    async def copy {
+        try {
+            await navigator.clipboard.writeText(e.text);
+            copied = True;
+            setTimeout(lambda { copied = False; }, 1500);
+        } except Exception as err {
+            console.debug("intercom: nothing was copied", err);
+        }
+    }
+
+    async def save {
+        if draft.strip() == e.text or draft.strip() == "" {
+            editing = False;
+            return;
+        }
+        if reword is not None {
+            done = await reword(e.line, e.seq, draft.strip());
+            if done {
+                editing = False;
+            }
+        }
+    }
+
+    async def remove {
+        if not sure {
+            sure = True;
+            setTimeout(lambda { sure = False; }, 4000);
+            return;
+        }
+        if unsay is not None {
+            await unsay(e.line, e.seq);
+        }
+    }
+
+    async def on_key(k: any) {
+        if k.nativeEvent.isComposing {
+            return;
+        }
+        if k.key == "Escape" {
+            k.preventDefault();
+            editing = False;
+        } elif k.key == "Enter" and not k.shiftKey {
+            k.preventDefault();
+            await save();
+        }
+    }
+
+    return <article
+        className={"said" + (" said-first" if first else "") + (" said-gone" if gone else "") + tags}
+    >
         <span className="said-side">
             {<button
                 aria-label={"Message " + who.name}
-                tabIndex={-1}
                 onClick={lambda { show_person(who.handle) }}
             ><Face who={who} size={36} /></button>
                 if first
-                else when if at > 0.0 else None}
+                else when if e.at > 0.0 else None}
         </span>
         <div className="said-col">
             {<p className="said-who"><b>{who.name}</b>{when}</p> if first else None}
-            <Bubble desk={desk} text={text} />
+            {<div className="bubble">Message deleted</div>
+                if gone
+                else <div className="said-edit">
+                    <textarea
+                        value={draft}
+                        rows={min(8, draft.count("\n") + 2)}
+                        maxLength={4000}
+                        autoFocus
+                        aria-label="Change your message"
+                        onInput={lambda (k: any) { draft = k.target.value; }}
+                        onKeyDown={on_key}
+                    />
+                    <div>
+                        <button
+                            className="btn btn-main btn-small"
+                            onClick={save}
+                        >Save</button>
+                        <button
+                            className="btn btn-small"
+                            onClick={lambda { editing = False; }}
+                        >Cancel</button>
+                    </div>
+                </div>
+                    if editing
+                    else <Bubble desk={desk} text={e.text} />}
+            {<small className="said-mark">edited</small>
+                if e.edited and not gone and not editing
+                else None}
         </div>
+        {<div className="said-acts">
+            <button className="round" aria-label="Copy" title="Copy" onClick={copy}>
+                {<Check size={16} aria-hidden="true" />
+                    if copied
+                    else <Copy size={16} aria-hidden="true" />}
+            </button>
+            {<button
+                className="round"
+                aria-label="Edit"
+                title="Edit"
+                onClick={lambda {
+                    draft = e.text;
+                    editing = True;
+                }}
+            ><Pencil size={16} aria-hidden="true" /></button>
+                if mine
+                else None}
+            {<button
+                className={"round" + (" round-sure" if sure else "")}
+                aria-label={"Delete for everyone?" if sure else "Delete"}
+                title={"Delete for everyone?" if sure else "Delete"}
+                onClick={remove}
+            >
+                <Trash2 size={16} aria-hidden="true" />
+                {"Delete?" if sure else None}
+            </button>
+                if mine
+                else None}
+        </div>
+            if not gone and not editing and e.at > 0.0
+            else None}
     </article>;
 }
 
@@ -75,16 +227,14 @@ impl rows_of(
     fresh: int,
     settled: int,
     call: Callable[[str, bool], Coroutine[any, any, None]],
+    reword: Callable[[str, int, str], Coroutine[any, any, bool]],
+    unsay: Callable[[str, int], Coroutine[any, any, bool]],
     show_person: Callable[[str], Coroutine[any, any, None]],
 ) -> list[any] {
     out: list[any] = [];
     group = line.kind != "direct";
     last_call = max([e.seq for e in entries if e.kind == "call"] + [0]);
-    news = [
-        e.seq
-        for e in entries
-        if e.seq > fresh and e.seq <= settled and e.author != desk.me
-    ]
+    news = [e.seq for e in entries if e.seq > fresh and e.author != desk.me]
         if fresh > 0
         else [];
     first_new = news[0] if news else 0;
@@ -101,7 +251,7 @@ impl rows_of(
         }
         who = desk.person(e.author);
         mine = e.author == desk.me;
-        if e.kind != "text" {
+        if e.kind != "text" and e.kind != "gone" {
             live = e.seq == last_call
                 and line.id in desk.calls
                 and desk.me not in desk.calls[line.id].peers;
@@ -135,11 +285,11 @@ impl rows_of(
             <Said
                 key={e.seq}
                 desk={desk}
-                who={who}
-                text={e.text}
-                at={e.at}
+                e={e}
                 first={first}
                 tags={(" said-in" if e.seq > settled else "") + (" said-at" if at_me else "")}
+                reword={reword}
+                unsay={unsay}
                 show_person={show_person}
             />,
         );
@@ -177,9 +327,12 @@ impl Thread(
     show_person: Callable[[str], Coroutine[any, any, None]],
     about: Callable[[], None],
     typing_now: Callable[[], None],
+    reword: Callable[[str, int, str], Coroutine[any, any, bool]],
+    unsay: Callable[[str, int], Coroutine[any, any, bool]],
+    at_end: Callable[[bool], None],
     go_home: Callable[[], None],
 ) -> JsxElement {
-    has draft: str = drafts.get(line.id, ""),
+    has draft: str = draft_of(line.id),
         waiting: list[str] = [],
         below: int = 0,
         more: bool = False,
@@ -247,11 +400,12 @@ impl Thread(
         }
         missed.current = 0;
         below = 0;
+        at_end(True);
     }
 
     def put(text: str) {
         draft = text;
-        drafts[line.id] = text;
+        keep_draft(desk.me, line.id, text);
     }
 
     def focus {
@@ -281,6 +435,7 @@ impl Thread(
     }
 
     can with entry {
+        at_end(True);
         if window.matchMedia("(pointer: fine)").matches {
             focus();
         }
@@ -342,7 +497,8 @@ impl Thread(
                 return;
             }
         }
-        if e.key == "Enter" and not e.shiftKey {
+        touch: bool = window.matchMedia("(pointer: coarse)").matches;
+        if e.key == "Enter" and not e.shiftKey and not touch {
             e.preventDefault();
             await submit();
         }
@@ -359,6 +515,7 @@ impl Thread(
 
     async def on_scroll {
         el = box.current;
+        at_end(near());
         if near() and below > 0 {
             missed.current = 0;
             below = 0;
@@ -379,31 +536,35 @@ impl Thread(
             <button className="back" aria-label="Back" onClick={go_home}>
                 <ChevronLeft size={24} aria-hidden="true" />
             </button>
-            <button className="bar-title" title="Details" onClick={about}>
-                {<Face
-                    who={peer}
-                    size={28}
-                    badge={True}
-                    left={left_of(peer.since, peer.until, now) if peer.state != "in" and peer.until > 0.0 else -1.0}
-                />
-                    if direct
-                    else <span className="hash">
-                        <Hash size={18} aria-hidden="true" />
-                    </span>}
-                <span>
-                    <h1>{title}</h1>
-                    {<small className={"tone-" + lamp_of(peer)}>
-                        <em>{where_of(peer, now)}</em>
-                    </small>
+            <h1>            <button
+                    className="bar-title"
+                    title="Details"
+                    onClick={about}
+                >
+                    {<Face
+                        who={peer}
+                        size={28}
+                        badge={True}
+                        left={left_of(peer.since, peer.until, now) if peer.state != "in" and peer.until > 0.0 else -1.0}
+                    />
                         if direct
-                        else <small>
-                            {line.topic
-                                if line.topic != ""
-                                else f"{len(line.members)} "
-                                    f"{'person' if len(line.members) == 1 else 'people'}"}
-                        </small>}
-                </span>
-            </button>
+                        else <span className="hash">
+                            <Hash size={18} aria-hidden="true" />
+                        </span>}
+                    <span>
+                        <b>{title}</b>
+                        {<small className={"tone-" + lamp_of(peer)}>
+                            <em>{where_of(peer, now)}</em>
+                        </small>
+                            if direct
+                            else <small>
+                                {line.topic
+                                    if line.topic != ""
+                                    else f"{len(line.members)} "
+                                        f"{'person' if len(line.members) == 1 else 'people'}"}
+                            </small>}
+                    </span>
+                </button></h1>
             <div className="bar-acts">
                 {<button
                     className={"btn btn-go" + (" btn-return" if oncall else "")}
@@ -421,13 +582,13 @@ impl Thread(
                     if live is not None
                     else <div className="pair">
                         <button
-                            aria-label={"Call " + title}
-                            title="Call"
+                            aria-label={"Call " + title if direct else "Start a call on #" + title}
+                            title={"Call" if direct else "Start call"}
                             onClick={lambda { call(line.id, False) }}
                         ><Phone size={17} aria-hidden="true" /></button>
                         <button
-                            aria-label={"Video call " + title}
-                            title="Video call"
+                            aria-label={"Video call " + title if direct else "Start a video call on #" + title}
+                            title={"Video call" if direct else "Start video call"}
                             onClick={lambda { call(line.id, True) }}
                         ><Video size={19} aria-hidden="true" /></button>
                     </div>}
@@ -456,17 +617,19 @@ impl Thread(
                     fresh,
                     settled.current or 0,
                     call,
+                    reword,
+                    unsay,
                     show_person,
                 )}
                 {[
                     <Said
                         key={f"g{n}"}
                         desk={desk}
-                        who={desk.myself()}
-                        text={t}
-                        at={0.0}
+                        e={Entry(seq=0, line=line.id, author=desk.me, text=t, at=0.0)}
                         first={n == 0 and not follows}
                         tags=" said-in said-wait"
+                        reword={None}
+                        unsay={None}
                         show_person={show_person}
                     />
                     for (n, t) in enumerate(ghosts)
@@ -519,7 +682,8 @@ impl Thread(
                                 else ""}.</b>
                         {f" “{peer.note}”"
                             if peer.note != ""
-                            else " Your message will wait quietly."}
+                            else f" {peer.name.split(' ')[0]} will see this when "
+                                f"they’re back. It won’t make a sound."}
                     </p>
                     {<button onClick={lambda { show_person(peer.cover) }}><UserCheck
                             size={14}
@@ -541,7 +705,7 @@ impl Thread(
                         maxLength={4000}
                         aria-label={"Message " + title}
                         placeholder={"Message " + (title if direct else "#" + title)}
-                        enterKeyHint="send"
+                        enterKeyHint={"enter" if window.matchMedia("(pointer: coarse)").matches else "send"}
                         onInput={on_input}
                         onKeyDown={on_key}
                     />

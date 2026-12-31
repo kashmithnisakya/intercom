@@ -40,7 +40,8 @@ node Post {
         author: str,
         text: str,
         at: float,
-        kind: str = "text";
+        kind: str = "text",
+        edited: bool = False;
 }
 
 edge Sits: Member --> Room {
@@ -87,6 +88,10 @@ def direct_between(a: Member, b: Member) -> Room;
 def add_post(r: Room, author: str, text: str, kind: str = "text") -> Post;
 
 def posts_between(r: Room, low: int, high: int) -> list[Post];
+
+def post_at(r: Room, seq: int) -> Post | None;
+
+def asked_of(r: Room, handle: str, read: int) -> int;
 
 def entry_of(p: Post, line: str) -> Entry;
 

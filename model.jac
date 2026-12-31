@@ -19,7 +19,8 @@ obj Entry {
         author: str,
         text: str,
         at: float,
-        kind: str = "text";
+        kind: str = "text",
+        edited: bool = False;
 }
 
 obj Line {
@@ -31,6 +32,7 @@ obj Line {
         total: int = 0,
         read: int = 0,
         last_at: float = 0.0,
+        asked: int = 0,
         joined: bool = True;
 }
 
@@ -80,5 +82,6 @@ obj Hello {
         calls: list[Call] = [],
         digest: Digest | None = None,
         ice: str = "[]",
+        invite: str = "",
         now: float = 0.0;
 }

@@ -2,8 +2,13 @@
 notes between them."""
 
 import time;
+import from stdjac { RemoteRejected }
 
 def:prot call_start(id: str, video: bool = False) -> Call;
+
+def ring_out(r: Room, c: LiveCall, caller_handle: str) -> int;
+
+def:prot call_ring(id: str) -> int;
 
 def:prot call_leave(id: str) -> bool;
 

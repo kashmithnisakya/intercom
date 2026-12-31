@@ -11,7 +11,7 @@ impl Rings(
             <article
                 key={c.line}
                 className="ring"
-                role="alertdialog"
+                role="alert"
                 aria-label="Incoming call"
             >
                 <Face who={desk.person(c.starter)} size={48} />
@@ -25,24 +25,28 @@ impl Rings(
                             else ""}
                     </small>
                 </div>
-                <button
-                    className="knob knob-end"
-                    aria-label="Decline"
-                    title="Decline"
-                    onClick={lambda { decline(c.line) }}
-                ><PhoneOff size={19} aria-hidden="true" /></button>
-                <button
-                    className={"knob" + (" knob-go" if c.video else " knob-soft")}
-                    aria-label="Accept with video"
-                    title="Accept with video"
-                    onClick={lambda { answer(c.line, True) }}
-                ><Video size={20} aria-hidden="true" /></button>
-                <button
-                    className={"knob" + (" knob-soft" if c.video else " knob-go")}
-                    aria-label="Accept"
-                    title="Accept"
-                    onClick={lambda { answer(c.line, False) }}
-                ><Phone size={19} aria-hidden="true" /></button>
+                <div className="ring-acts">
+                    <button
+                        className="btn btn-stop"
+                        onClick={lambda { decline(c.line) }}
+                    ><PhoneOff size={16} aria-hidden="true" />
+                        Decline
+                    </button>
+                    <button
+                        className={"btn" + (" btn-go" if c.video else "")}
+                        aria-label="Answer with video"
+                        onClick={lambda { answer(c.line, True) }}
+                    ><Video size={17} aria-hidden="true" />
+                        Video
+                    </button>
+                    <button
+                        className={"btn" + ("" if c.video else " btn-go")}
+                        onClick={lambda { answer(c.line, False) }}
+                    ><Phone size={16} aria-hidden="true" />
+                        Answer
+                    </button>
+                </div>
+                <small className="ring-keys">Alt + A answers, Alt + D declines</small>
             </article>
             for c in desk.rings
         ]}
@@ -127,10 +131,17 @@ impl LineBook(
 ) -> JsxElement {
     has name: str = "",
         topic: str = "",
-        making: bool = False;
+        making: bool = False,
+        seek: str = "";
 
     slug = line_slug(name);
     taken = slug in [l.name for l in found];
+
+    q = seek.strip().lower().lstrip("#");
+    shown = sorted(
+        [l for l in found if q in l.name or q in l.topic.lower()],
+        key=lambda (l: Line) -> float { -l.last_at },
+    );
 
     async def make(e: any) {
         e.preventDefault();
@@ -152,7 +163,7 @@ impl LineBook(
                     className="text-btn text-btn-main"
                     type="submit"
                     disabled={slug == "" or taken}
-                >Open</button>
+                >Create line</button>
             </header>
             <div className="fields">
                 <label>
@@ -193,6 +204,18 @@ impl LineBook(
                 onClick={lambda { making = True; }}
             >New line</button>
         </header>
+        <p className="fields-said book-lead">Channels anyone in the team can join.</p>
+        {<div className="book-seek">
+            <input
+                className="input"
+                value={seek}
+                aria-label="Find a line"
+                placeholder="Find a line"
+                onInput={lambda (e: any) { seek = e.target.value; }}
+            />
+        </div>
+            if len(found) > 6
+            else None}
         <ul className="book-list">
             {[
                 <li key={l.id}>
@@ -202,6 +225,9 @@ impl LineBook(
                         <small>
                             {f"{len(l.members)} "
                                 f"{'person' if len(l.members) == 1 else 'people'}"}
+                            {f", active {short_day(l.last_at)}"
+                                if l.last_at > 0.0
+                                else ""}
                             {f". {l.topic}" if l.topic != "" else ""}
                         </small>
                     </span>
@@ -210,7 +236,7 @@ impl LineBook(
                         onClick={lambda { join(l.id) }}
                     >{"Open" if l.joined else "Join"}</button>
                 </li>
-                for l in found
+                for l in shown
             ]}
         </ul>
     </div>;
@@ -324,19 +350,31 @@ impl About(
     </div>;
 }
 
-impl Toast(said: str, clear: Callable[[], None]) -> JsxElement | None {
+impl Toast(
+    said: str,
+    act: str,
+    do_it: Callable[[], Coroutine[any, any, None]],
+    clear: Callable[[], None],
+) -> JsxElement | None {
     has timer_id: Ref[any] = Ref(None);
 
     can with [said] entry {
         clearTimeout(timer_id.current);
         if said != "" {
-            timer_id.current = setTimeout(clear, 6000);
+            timer_id.current = setTimeout(clear, 10000 if act != "" else 7000);
         }
+    }
+
+    can with exit {
+        clearTimeout(timer_id.current);
     }
 
     return <div className="toasts" role="status">
         {<p key={said} className="toast">
             <span>{said}</span>
+            {<button className="toast-act" onClick={do_it}>{act}</button>
+                if act != ""
+                else None}
             <button aria-label="Dismiss" onClick={clear}>
                 <X size={14} aria-hidden="true" />
             </button>
@@ -344,6 +382,189 @@ impl Toast(said: str, clear: Callable[[], None]) -> JsxElement | None {
             if said != ""
             else None}
     </div>;
+}
+
+impl Ask(
+    desk: Desk,
+    line: Line,
+    now: float,
+    video: bool,
+    call: Callable[[str, bool], Coroutine[any, any, None]],
+    write_to: Callable[[str], Coroutine[any, any, None]],
+    dial: Callable[[str], Coroutine[any, any, None]],
+) -> JsxElement {
+    who = desk.person(desk.peer(line));
+    first = who.name.split(" ")[0];
+    out = who.state != "in";
+    cover = desk.person(who.cover);
+    return <div className={"ask tone-" + lamp_of(who)}>
+        <Face who={who} size={56} badge={True} />
+        <h2>{first} is {place_of(who).lower()}{" until " + back_at(who.until, now)
+                if out and who.until > 0.0
+                else ""}</h2>
+        <p>A call won’t ring. {first} will see that you called.</p>
+        <div className="ask-acts">
+            <button
+                className="btn btn-main"
+                data-first
+                onClick={lambda { write_to(line.id) }}
+            >Leave a message</button>
+            {<button className="btn" onClick={lambda { dial(who.cover) }}>
+                Call {cover.name.split(" ")[0]} instead
+            </button>
+                if who.cover != "" and who.cover != desk.me
+                else None}
+            <button
+                className="btn"
+                onClick={lambda { call(line.id, video) }}
+            >Call anyway</button>
+        </div>
+    </div>;
+}
+
+impl gear_of(kind: str) -> list[list[str]] {
+    out: list[list[str]] = [];
+    try {
+        found: any = await navigator.mediaDevices.enumerateDevices();
+        count: int = found.length;
+        for i in range(count) {
+            if found[i].kind == kind and found[i].deviceId != "" {
+                name: str = found[i].label;
+                out.append([
+                    str(found[i].deviceId),
+                    name if name != "" else f"Device {len(out) + 1}",
+                ]);
+            }
+        }
+    } except Exception as err {
+        console.debug("intercom: the devices could not be listed", err);
+    }
+    return out;
+}
+
+impl Gear(
+    mic_id: str,
+    cam_id: str,
+    pick_mic: Callable[[str], Coroutine[any, any, None]],
+    pick_cam: Callable[[str], Coroutine[any, any, None]],
+    done: Callable[[], None],
+) -> JsxElement {
+    has mics: list[list[str]] = [],
+        cams: list[list[str]] = [];
+
+    async can with entry {
+        mics = await gear_of("audioinput");
+        cams = await gear_of("videoinput");
+    }
+
+    return <div className="gear">
+        <h2>Microphone and camera</h2>
+        <label className="pick">
+            <span>Microphone</span>
+            <select
+                value={mic_id}
+                data-first
+                onChange={lambda (e: any) { pick_mic(e.target.value) }}
+            >
+                <option value="">Browser’s choice</option>
+                {[<option key={d[0]} value={d[0]}>{d[1]}</option> for d in mics]}
+            </select>
+        </label>
+        <label className="pick">
+            <span>Camera</span>
+            <select
+                value={cam_id}
+                onChange={lambda (e: any) { pick_cam(e.target.value) }}
+            >
+                <option value="">Browser’s choice</option>
+                {[<option key={d[0]} value={d[0]}>{d[1]}</option> for d in cams]}
+            </select>
+        </label>
+        {<p>
+            Nothing to choose from. Allow the microphone and camera in your browser’s settings for this page.
+        </p>
+            if not mics and not cams
+            else None}
+        <button className="btn btn-main" onClick={done}>Done</button>
+    </div>;
+}
+
+impl Steps(
+    lobby: Line | None,
+    invite: str,
+    show_line: Callable[[str], Coroutine[any, any, None]],
+    set_status: Callable[[], None],
+    dismiss: Callable[[], None],
+) -> JsxElement {
+    has copied: bool = False;
+
+    async def copy {
+        link: str = window.location.origin + window.location.pathname;
+        if invite != "" {
+            link += "?invite=" + encodeURIComponent(invite);
+        }
+        try {
+            await navigator.clipboard.writeText(link);
+            copied = True;
+        } except Exception as err {
+            console.debug("intercom: nothing was copied", err);
+        }
+    }
+
+    async def open_lobby {
+        if lobby is not None {
+            await show_line(lobby.id);
+        }
+    }
+
+    return <section className="steps" aria-label="Getting started">
+        <header>
+            <div><h2>Welcome to Intercom</h2><p>Three things to try first.</p></div>
+            <button
+                className="round"
+                aria-label="Dismiss"
+                title="Dismiss"
+                onClick={dismiss}
+            ><X size={16} aria-hidden="true" /></button>
+        </header>
+        <ul>
+            {<li>
+                <div>
+                    <b>Say hello in #{lobby.name}</b>
+                    <p>Everyone in the team can read it.</p>
+                </div>
+                <button className="btn" onClick={open_lobby}>Open #{lobby.name}</button>
+            </li>
+                if lobby is not None
+                else None}
+            <li>
+                <div><b>Bring your team</b><p>Send them the link to this page.</p></div>
+                <button className="btn" onClick={copy}>
+                    {"Copied" if copied else "Copy link"}
+                </button>
+            </li>
+            <li>
+                <div>
+                    <b>Step out for a moment</b>
+                    <p
+                    >Messages wait quietly, and you get a summary when you’re back.</p>
+                </div>
+                <button className="btn" onClick={set_status}>Try it</button>
+            </li>
+        </ul>
+    </section>;
+}
+
+impl Offer(
+    accept: Callable[[], Coroutine[any, any, None]], dismiss: Callable[[], None]
+) -> JsxElement {
+    return <section className="offer" aria-label="Notifications">
+        <p>Get a notification when someone calls or writes to you?</p>
+        <div>
+            <button className="btn btn-main btn-small" onClick={accept}>Turn on</button>
+            <button className="btn btn-small" onClick={dismiss}>Not now</button>
+        </div>
+    </section>;
 }
 
 impl Ghost(

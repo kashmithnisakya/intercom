@@ -104,9 +104,13 @@ impl Stage(
     mic: Callable[[], None],
     cam: Callable[[], Coroutine[any, any, None]],
     shrink: Callable[[], Coroutine[any, any, None]],
+    ring_all: Callable[[], Coroutine[any, any, None]],
+    gear: Callable[[], None],
+    retry: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement {
     has at: float = now_s(),
         talking: str = "",
+        rung: bool = False,
         beat: Ref[any] = Ref(None);
 
     live = desk.calls.get(line.id);
@@ -134,6 +138,19 @@ impl Stage(
         clearInterval(beat.current);
     }
 
+    async def ring_them {
+        rung = True;
+        await ring_all();
+    }
+
+    free = [
+        h
+        for h in line.members
+        if h != desk.me
+            and h not in peers
+            and desk.person(h).online
+            and desk.person(h).state == "in"
+    ];
     spoken = talking.split(" ");
     ringing = direct and not peers;
     other = desk.person(peers[0] if peers else desk.peer(line));
@@ -200,11 +217,25 @@ impl Stage(
                         video={mesh.cam}
                         muted={not mesh.mic}
                     />
-                    {<p className="tiles-alone">{alone_words(desk, line)}</p>
+                    {<div className="tiles-alone">
+                        <span>
+                            {"Ringing. " if rung else ""}
+                            {alone_words(desk, line)}
+                        </span>
+                        {<button className="btn btn-small" onClick={ring_them}>
+                        Ring {len(free)} {"person"
+                                if len(free) == 1
+                                else "people"}</button>
+                            if free and not rung
+                            else None}
+                    </div>
                         if not peers
                         else None}
                 </div>}
-            {<p className="stage-said" role="status">{mesh.problem}</p>
+            {<p className="stage-said" role="status">
+                <span>{mesh.problem}</span>
+                <button onClick={retry}>Try again</button>
+            </p>
                 if mesh.problem != ""
                 else None}
         </div>
@@ -243,6 +274,11 @@ impl Stage(
             </button>
         </footer>
         <div className="stage-less">
+            <button
+                aria-label="Microphone and camera"
+                title="Microphone and camera"
+                onClick={gear}
+            ><Settings size={18} aria-hidden="true" /></button>
             <button aria-label="Minimize call" title="Minimize" onClick={shrink}>
                 <Minimize2 size={18} aria-hidden="true" />
             </button>

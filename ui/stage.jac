@@ -9,6 +9,7 @@ import from "lucide-react" {
     MicOff,
     Minimize2,
     PhoneOff,
+    Settings,
     Video,
     VideoOff,
 }
@@ -44,6 +45,9 @@ def:pub Stage(
     mic: Callable[[], None],
     cam: Callable[[], Coroutine[any, any, None]],
     shrink: Callable[[], Coroutine[any, any, None]],
+    ring_all: Callable[[], Coroutine[any, any, None]],
+    gear: Callable[[], None],
+    retry: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement;
 
 def:pub CallBar(

@@ -25,6 +25,12 @@ def line_slug(name: str) -> str;
 
 def pieces(text: str) -> list[str];
 
+def link_in(piece: str) -> str;
+
+def inked(text: str) -> list[list[str]];
+
+def blocks(text: str) -> list[list[str]];
+
 def left_of(since: float, until: float, now: float) -> float;
 
 def jumbo(text: str) -> bool;
@@ -72,6 +78,41 @@ test "pieces keeps words and the gaps between them" {
         "http://x.y",
     ];
     assert pieces("") == [] and pieces(" a") == [" ", "a"];
+}
+
+test "a link leaves out the punctuation that ends its sentence" {
+    assert link_in("https://example.com/notes.") == "https://example.com/notes";
+    assert link_in("https://example.com/a?b=c") == "https://example.com/a?b=c";
+    assert link_in("https://x.y/z),") == "https://x.y/z";
+    assert link_in("https://x.y/a_(b)") == "https://x.y/a_(b)";
+}
+
+test "bold and code are found only where they are closed" {
+    assert inked("a **b c** `d*` e") == [
+        ["text", "a "],
+        ["bold", "b c"],
+        ["text", " "],
+        ["code", "d*"],
+        ["text", " e"],
+    ];
+    assert inked("2 ** 3 and `open") == [["text", "2 ** 3 and `open"]];
+    assert inked("") == [];
+}
+
+test "code blocks and lists are taken apart from the words around them" {
+    assert blocks("hi\n- a\n- b\nbye") == [
+        ["text", "hi"],
+        ["list", "a\nb"],
+        ["text", "bye"],
+    ];
+    assert blocks("```\nx = 1\n- y\n```") == [["pre", "x = 1\n- y"]];
+    assert blocks("see ```a``` ok") == [
+        ["text", "see "],
+        ["pre", "a"],
+        ["text", " ok"],
+    ];
+    assert blocks("``` never closed") == [["text", "``` never closed"]];
+    assert blocks("one\n\ntwo") == [["text", "one\n\ntwo"]];
 }
 
 test "keys, hues and slugs are stable" {

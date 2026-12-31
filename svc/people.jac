@@ -1,5 +1,6 @@
 """Who is on the line: a caller's arrival, their name, and where they say they are."""
 
+import hmac;
 import os;
 import time;
 import from stdjac { RemoteRejected, caller }
@@ -10,7 +11,11 @@ def missed_in(me: Member, r: Room) -> Missed | None;
 
 def come_back(me: Member, now: float) -> Digest;
 
-def:prot hello -> Hello;
+def invite_code -> str;
+
+def:pub asks_invite -> bool;
+
+def:prot hello(invite: str = "") -> Hello;
 
 def:prot rename(name: str) -> Person;
 

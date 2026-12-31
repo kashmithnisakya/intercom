@@ -14,21 +14,24 @@ impl Rail(
     show_talk: Callable[[], None],
     open_over: Callable[[str], None],
     browse_lines: Callable[[], Coroutine[any, any, None]],
+    foot: any,
 ) -> JsxElement {
+    has whole: bool = False;
+
     me = desk.myself();
     out = len([p for p in desk.people.values() if p.state != "in"]);
-    waiting = desk.unread_all();
+    waiting = desk.loud_all();
     talked = desk.talked();
     everyone = desk.roster();
     others = everyone[len(talked):];
-    room = max(0, SHOWN - len(talked));
-    return <div className="ways">
+    room = len(others) if whole else max(0, SHOWN - len(talked));
+    return <div className={"ways" + ("" if linked else " ways-cut")}>
         <nav className="rail" aria-label="Main">
             <span className="rail-mark"><Mark size={36} /></span>
             <button
                 className={"rail-item" + ("" if at == "board" else " is-on")}
                 aria-current={None if at == "board" else "page"}
-                aria-label={"Messages" + (f", {waiting} unread" if waiting > 0 else "")}
+                aria-label={"Messages" + (f", {waiting} for you" if waiting > 0 else "")}
                 title="Messages"
                 onClick={show_talk}
             >
@@ -43,7 +46,16 @@ impl Rail(
                 aria-label={"Whereabouts" + (f", {out} out" if out > 0 else "")}
                 title={"Whereabouts" + (f", {out} out" if out > 0 else "")}
                 onClick={show_board}
-            ><MapPin size={20} aria-hidden="true" /></button>
+            >
+                <MapPin size={20} aria-hidden="true" />
+                {<i
+                    className="rail-dot"
+                    role="img"
+                    aria-label="Something waited for you"
+                />
+                    if desk.digest is not None
+                    else None}
+            </button>
             <button
                 className="rail-item"
                 aria-label="Search"
@@ -97,9 +109,18 @@ impl Rail(
                         {<i className="live" role="img" aria-label="Call in progress" />
                             if l.id in desk.calls
                             else None}
-                        {<b className="count">{desk.unread(l)}</b>
-                            if desk.unread(l) > 0
-                            else None}
+                        {<b
+                            className="count"
+                            aria-label={f"{desk.loud(l)} for you"}
+                        >@{desk.loud(l)}</b>
+                            if desk.loud(l) > 0
+                            else <i
+                                className="item-dot"
+                                role="img"
+                                aria-label={f"{desk.unread(l)} unread"}
+                            />
+                                if desk.unread(l) > 0
+                                else None}
                     </button>
                     for l in desk.ordered("channel")
                 ]}
@@ -113,7 +134,7 @@ impl Rail(
                         at={at}
                         show_person={show_person}
                     />
-                    for p in talked[:SHOWN]
+                    for p in (talked if whole else talked[:SHOWN])
                 ]}
                 {<h2 className="side-head">
                     {"Everyone else" if talked else "People"}
@@ -133,9 +154,9 @@ impl Rail(
                 ]}
                 {<button
                     className="item item-more"
-                    onClick={lambda { open_over("find"); }}
+                    onClick={lambda { whole = not whole; }}
                 >
-                    Show everyone ({len(everyone)})
+                    {"Show fewer" if whole else f"Show everyone ({len(everyone)})"}
                 </button>
                     if len(everyone) > SHOWN
                     else None}
@@ -145,6 +166,7 @@ impl Rail(
                     if not everyone
                     else None}
             </nav>
+            {foot}
         </aside>
     </div>;
 }

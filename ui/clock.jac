@@ -13,7 +13,11 @@ def day_key(at: float) -> str;
 
 def back_at(until: float, now: float) -> str;
 
-def morning_of(day: str) -> float;
+def at_time(day: str, hm: str) -> float;
+
+def hm_of(at: float) -> str;
+
+def next_at(hm: str, now: float) -> float;
 
 def day_after(now: float, days: int) -> str;
 
