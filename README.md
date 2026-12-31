@@ -4,20 +4,21 @@ One line for the whole team: messages, one-to-one and group calls, and a board t
 
 Intercom is a small, self-hosted alternative to Slack and Discord for talking inside one organization. It is written in [Jac](https://github.com/exojac/exojac) (the `exojac` toolchain, which was called neojac before 0.8.5), keeps its data in PostgreSQL, and builds into a single program that serves both the API and the web page.
 
-![Intercom in use: the board, a conversation, a three-person call, and the catch-up after stepping out](docs/demo.gif)
+![Intercom: the board, a conversation, an incoming call, a three-person call, and the catch-up after stepping out](docs/demo.gif)
 
 ## What it does
 
 | | |
 |---|---|
-| **Whereabouts** | Step out as *Heads down*, *At lunch*, *Stepped out* or *On leave*. Each has a time you are back, an optional note, and an optional person who covers for you. A state ends by itself when its time is up, and the ring around a face shows how much of it is left. |
-| **The board** | Who is available, out and offline, with a "Back next" timeline of the hours ahead. It is the page you land on. |
-| **Quiet delivery** | While you are out, messages still arrive but make no sound, and calls do not ring you. The sender is told so, and is pointed at whoever covers. |
+| **Whereabouts** | Step out as *Heads down*, *At lunch*, *Stepped out* or *On leave*. Each has a time you are back, an optional note, and an optional person who covers for you. You can edit it while you are out. A state ends by itself when its time is up, and the ring around a face shows how much of it is left. |
+| **The board** | Who is out, available and offline, in one list. Each person who is out has a bar that ends when they are back. It is the page you land on. |
+| **Quiet delivery** | While you are out, messages still arrive but make no sound, and calls do not ring you. The sender is told so, and is pointed at whoever covers. Calling someone who is out asks first: leave a message, call their cover, or call anyway. |
 | **Catch-up** | When you come back you get one summary: per line, how many messages waited, how many were for you, which calls you missed, who spoke, and the last thing said. |
-| **Lines** | Open channels anyone can browse and join (`#lobby` is there from the start), and direct lines between two people. Mentions (type `@` for suggestions), links, unread counts, a marker where you left off, typing, history that loads as you scroll. A half-written message waits for you when you switch away. |
-| **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. Join from the ring, the line's header, or the note in the conversation. Camera and microphone toggle mid-call, whoever is talking is outlined, and the call shrinks to a small bar while you read or write elsewhere. |
+| **Lines** | Open channels anyone can browse and join (`#lobby` is there from the start), and direct lines between two people. Mentions (type `@` for suggestions), links, unread counts, a marker where you left off, typing, history that loads as you scroll. `**bold**`, `` `code` ``, code blocks and lists. You can edit or delete what you wrote. A message counts as read only while you are at the page, and a half-written one is still there after a reload. |
+| **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. A direct call rings; a call on a channel is quiet until someone in it chooses to ring the others. Join from the ring (`Alt A` answers, `Alt D` declines), the line's header, or the note in the conversation. Pick your microphone and camera from the call. Camera and microphone toggle mid-call, whoever is talking is outlined, and the call shrinks to a small bar while you read or write elsewhere. |
+| **Notifications** | Desktop notifications for calls, direct messages and mentions, once you turn them on. Sounds can be off, quiet or on. |
 | **Find** | `⌘K` or `Ctrl K` opens a search over people and lines. Arrows move, Return opens. |
-| **Anywhere** | Light and dark follow the system. On a phone the list and a conversation each take the whole screen, and the browser's back button works. Motion and transparency are reduced when the system asks for it. |
+| **Anywhere** | Light and dark follow the system, or your own choice. On a phone the list and a conversation each take the whole screen, and the browser's back button works. Motion and transparency are reduced when the system asks for it. |
 
 ![The whereabouts board](docs/screens/board.png)
 
@@ -53,7 +54,7 @@ export JAC_STORE_TLS=off             # only for a local database without TLS
 exojac run intercom                  # builds, then serves http://127.0.0.1:8000/
 ```
 
-Open the address and choose **Create account** (a username of 3 to 32 characters from `a-z 0-9 . _ -`, and a password of 8 or more). Open a second browser profile and create another account to talk to.
+Open the address and choose **Create an account** (a username of 3 to 32 characters from `a-z 0-9 . _ -`, and a password of 8 or more). Open a second browser profile and create another account to talk to.
 
 `exojac dev intercom` does the same and rebuilds as you edit. `exojac build intercom` writes the program to `dist/`, which you can copy to a server and run by itself.
 
@@ -66,12 +67,19 @@ Open the address and choose **Create account** (a username of 3 to 32 characters
 | `JAC_INTERCOM_LISTEN` | Address the app listens on | `127.0.0.1:8000` |
 | `JAC_INTERCOM_DATA` | Directory for the app's own files (`accounts.db` lives here) | `.jac/data/intercom` |
 | `INTERCOM_ICE` | JSON list of ICE servers for calls, in the shape `RTCPeerConnection` takes | `[{"urls": ["stun:stun.l.google.com:19302"]}]` |
+| `INTERCOM_INVITE` | A code newcomers must enter to join. The "Copy link" button gives members a link that carries it. **Set it on any address strangers can reach.** Accounts that have already joined are not asked again. | none: anyone can join |
+| `JAC_AUTH_REGISTER_PER_CLIENT` | Sign-ups allowed from one network address in 15 minutes | `100` (`jac.toml`) |
+| `JAC_AUTH_LOGIN_PER_CLIENT` | Sign-ins allowed from one network address in 15 minutes | `300` (`jac.toml`) |
+| `JAC_TRANSPORT_CLIENT_HEADER` | The header your proxy puts the caller's address in, such as `x-forwarded-for`. Without it, everyone behind the proxy counts as one address. | none |
+| `JAC_MAIL_HOST`, `JAC_MAIL_SENDER`, `JAC_MAIL_USER`, `SMTP_PASSWORD`, `JAC_AUTH_ORIGIN` | A mail server, and the app's public address. With them, sign-up asks for an email address and the sign-in page offers "Forgot your password?". | none: a lost password cannot be reset |
 
 The graph is kept in the schema named in `jac.toml` under `[store.pgstore]` (`intercom`).
 
 ### Running it for a real team
 
 - **Serve it over HTTPS.** Browsers only allow the microphone and camera on `localhost` or HTTPS. Put the app behind a reverse proxy that terminates TLS and does not buffer responses (the live feed is a long-lived streamed response).
+- **Set `INTERCOM_INVITE`,** so that only your team can join, and `JAC_TRANSPORT_CLIENT_HEADER`, so that the sign-in limits count people and not your proxy.
+- **Set up mail,** so that people can get back in after losing a password.
 - **Add a TURN server** to `INTERCOM_ICE` if people are on networks that block direct connections. The default is a public STUN server only, which is enough on most home and office networks and not enough behind strict firewalls.
 - **Run one instance.** Who is online and which calls are live are held in the program's memory. See [Limits](#limits).
 - **Back up two things:** the PostgreSQL database, and `accounts.db` in the data directory.
@@ -103,7 +111,7 @@ flowchart LR
 | The graph | `core/book.jac` | `Member`, `Room`, `Chapter`, `Post` nodes. Channels hang off the shared root; a direct line is reachable only through its two members' `Sits` edges. Posts are kept in chapters of 100. Unread is `Room.total - Sits.read`. |
 | Live state | `core/hub.jac`, `core/relay.jac` | One queue per open page; pushing signals to a person, a line or everyone; the calls that are live right now. In memory. |
 | Endpoints | `svc/people.jac`, `svc/lines.jac`, `svc/calls.jac`, `svc/feed.jac` | What a page can call. `listen` is the stream each page reads; a sweep every 4 seconds notices pages that went away. |
-| The page | `pages/index.jac`, `ui/*.jac`, `styles/site.css` | One route. `ui/mesh.jac` is the call wiring, `ui/stage.jac` a call as it is shown, `ui/peg.jac` your own status panel, `ui/board.jac` the board, `ui/thread.jac` a conversation, `ui/find.jac` the search. |
+| The page | `pages/index.jac`, `ui/*.jac`, `styles/site.css` | One route. `ui/mesh.jac` is the call wiring, `ui/stage.jac` a call as it is shown, `ui/peg.jac` your own status panel, `ui/board.jac` the board, `ui/thread.jac` a conversation, `ui/find.jac` the search, `ui/shelf.jac` what the browser remembers (drafts, theme, sound). |
 | Wiring | `archwire.jac` | Which module may use which, the two spaces, and the app. Modules never import each other; every dependency is a wire here. |
 | Store plugin | `[packages]` in `jac.toml` | The PostgreSQL store: [pgstore](https://github.com/MusabMahmoodh/neojac-postgres) 0.4.0, pinned by commit. `exojac install` puts it in `eco/jac/`. |
 
@@ -128,15 +136,16 @@ exojac fmt --fix .           # format, and move bodies into impl/
 
 Bodies live in `impl/<module>.impl.jac` next to each module; `exojac fmt --fix .` puts them there.
 
-What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in, presence, posting and unread counts, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet.
+What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in with and without an invite code, a session that ends, presence, posting, editing, deleting and unread counts, notifications, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet, and nor has password reset with a real mail server.
 
 ## Limits
 
 - **One instance.** Presence and live calls are in memory, so two instances behind a load balancer would not see each other's people.
 - **Small calls.** A mesh call costs each person one upload per other person. It is comfortable up to about six.
 - **One tab per call.** A second tab of the same account sees the "still in a call" notice instead of the call.
+- **An invite code is shared.** Changing it stops new people from joining with the old one. It does not remove anyone.
 - **Accounts** are the standard accounts plugin's, in a SQLite file beside the app, not in PostgreSQL.
-- **Not there yet:** file sharing, threads, reactions, searching what was said, editing or deleting a message, desktop notifications, screen sharing, private channels, admin roles.
+- **Not there yet:** file sharing, threads, reactions, searching what was said, screen sharing, private channels, single sign-on, admin roles. Nobody can remove a member or another person's message from the page.
 
 ## License
 
