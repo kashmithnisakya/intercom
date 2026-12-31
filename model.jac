@@ -10,7 +10,9 @@ obj Person {
         since: float = 0.0,
         until: float = 0.0,
         cover: str = "",
-        online: bool = False;
+        online: bool = False,
+        admin: bool = False,
+        gone: bool = False;
 }
 
 obj Entry {

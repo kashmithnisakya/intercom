@@ -16,6 +16,7 @@ Intercom is a small, self-hosted alternative to Slack and Discord for talking in
 | **Catch-up** | When you come back you get one summary: per line, how many messages waited, how many were for you, which calls you missed, who spoke, and the last thing said. |
 | **Lines** | Open channels anyone can browse and join (`#lobby` is there from the start), and direct lines between two people. Mentions (type `@` for suggestions), links, unread counts, a marker where you left off, typing, history that loads as you scroll. `**bold**`, `` `code` ``, code blocks and lists. You can edit or delete what you wrote. A message counts as read only while you are at the page, and a half-written one is still there after a reload. |
 | **Calls** | Voice or video, one-to-one on a direct line or as a group on a channel. A direct call rings; a call on a channel is quiet until someone in it chooses to ring the others. Join from the ring (`Alt A` answers, `Alt D` declines), the line's header, or the note in the conversation. Pick your microphone and camera from the call. Camera and microphone toggle mid-call, whoever is talking is outlined, and the call shrinks to a small bar while you read or write elsewhere. |
+| **Removing someone** | An admin can remove a member from their details. They are signed out at once and leave their channels and calls; what they wrote stays. An admin can let them back in from the board. |
 | **Notifications** | Desktop notifications for calls, direct messages and mentions, once you turn them on. Sounds can be off, quiet or on. |
 | **Find** | `⌘K` or `Ctrl K` opens a search over people and lines. Arrows move, Return opens. |
 | **Anywhere** | Light and dark follow the system, or your own choice. On a phone the list and a conversation each take the whole screen, and the browser's back button works. Motion and transparency are reduced when the system asks for it. |
@@ -68,6 +69,7 @@ Open the address and choose **Create an account** (a username of 3 to 32 charact
 | `JAC_INTERCOM_DATA` | Directory for the app's own files (`accounts.db` lives here) | `.jac/data/intercom` |
 | `INTERCOM_ICE` | JSON list of ICE servers for calls, in the shape `RTCPeerConnection` takes | `[{"urls": ["stun:stun.l.google.com:19302"]}]` |
 | `INTERCOM_INVITE` | A code newcomers must enter to join. The "Copy link" button gives members a link that carries it. **Set it on any address strangers can reach.** Accounts that have already joined are not asked again. | none: anyone can join |
+| `INTERCOM_ADMINS` | Usernames of the admins, separated by commas. **Create those accounts before you name them here,** because whoever signs up with a named username is an admin. | none: nobody can remove a member |
 | `JAC_AUTH_REGISTER_PER_CLIENT` | Sign-ups allowed from one network address in 15 minutes | `100` (`jac.toml`) |
 | `JAC_AUTH_LOGIN_PER_CLIENT` | Sign-ins allowed from one network address in 15 minutes | `300` (`jac.toml`) |
 | `JAC_TRANSPORT_CLIENT_HEADER` | The header your proxy puts the caller's address in, such as `x-forwarded-for`. Without it, everyone behind the proxy counts as one address. | none |
@@ -79,6 +81,7 @@ The graph is kept in the schema named in `jac.toml` under `[store.pgstore]` (`in
 
 - **Serve it over HTTPS.** Browsers only allow the microphone and camera on `localhost` or HTTPS. Put the app behind a reverse proxy that terminates TLS and does not buffer responses (the live feed is a long-lived streamed response).
 - **Set `INTERCOM_INVITE`,** so that only your team can join, and `JAC_TRANSPORT_CLIENT_HEADER`, so that the sign-in limits count people and not your proxy.
+- **Name an admin** in `INTERCOM_ADMINS`, so that someone can remove a person who leaves.
 - **Set up mail,** so that people can get back in after losing a password.
 - **Add a TURN server** to `INTERCOM_ICE` if people are on networks that block direct connections. The default is a public STUN server only, which is enough on most home and office networks and not enough behind strict firewalls.
 - **Run one instance.** Who is online and which calls are live are held in the program's memory. See [Limits](#limits).
@@ -136,16 +139,16 @@ exojac fmt --fix .           # format, and move bodies into impl/
 
 Bodies live in `impl/<module>.impl.jac` next to each module; `exojac fmt --fix .` puts them there.
 
-What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in with and without an invite code, a session that ends, presence, posting, editing, deleting and unread counts, notifications, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet, and nor has password reset with a real mail server.
+What was tested by hand, in headless Chrome with two and three signed-in people, in light and dark and at desktop and phone sizes: sign-up and sign-in with and without an invite code, a session that ends, removing a member and letting them back in, presence, posting, editing, deleting and unread counts, notifications, mentions, search, opening and leaving lines, direct lines, whereabouts with quiet delivery and the catch-up, rings, one-to-one and three-person calls with voice and video, camera and mute mid-call, declining, hanging up, rejoining after a reload, and losing the server and getting it back. Firefox, Safari and real phones have not been tried yet, and nor has password reset with a real mail server.
 
 ## Limits
 
 - **One instance.** Presence and live calls are in memory, so two instances behind a load balancer would not see each other's people.
 - **Small calls.** A mesh call costs each person one upload per other person. It is comfortable up to about six.
 - **One tab per call.** A second tab of the same account sees the "still in a call" notice instead of the call.
-- **An invite code is shared.** Changing it stops new people from joining with the old one. It does not remove anyone.
+- **An invite code is shared.** Changing it stops new people from joining with the old one. It does not remove anyone who has joined, and someone who was removed can join under another username with a code they still know. Change it, and restart, when you remove a person.
 - **Accounts** are the standard accounts plugin's, in a SQLite file beside the app, not in PostgreSQL.
-- **Not there yet:** file sharing, threads, reactions, searching what was said, screen sharing, private channels, single sign-on, admin roles. Nobody can remove a member or another person's message from the page.
+- **Not there yet:** file sharing, threads, reactions, searching what was said, screen sharing, private channels, single sign-on, other admin rights than removing a member. Nobody can delete another person's message from the page.
 
 ## License
 

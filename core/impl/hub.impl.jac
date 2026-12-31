@@ -6,6 +6,9 @@ impl open_tap(handle: str) -> Tap {
         if handle in gone {
             del gone[handle];
         }
+        if handle in barred {
+            tap.wire.put(Signal(kind="removed", sender=handle));
+        }
         return tap;
     }
 }
@@ -22,6 +25,23 @@ impl close_tap(tap: Tap) -> bool {
         }
         gone[tap.handle] = time.time();
         return True;
+    }
+}
+
+impl bar(handle: str) {
+    with guard {
+        if handle not in barred {
+            barred = barred + [handle];
+        }
+        for tap in taps.get(handle, []) {
+            tap.wire.put(Signal(kind="removed", sender=handle));
+        }
+    }
+}
+
+impl unbar(handle: str) {
+    with guard {
+        barred = [h for h in barred if h != handle];
     }
 }
 

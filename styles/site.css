@@ -2312,6 +2312,56 @@ svg {
     margin-top: 6px;
 }
 
+.about-back {
+    margin-top: 14px;
+}
+
+.about-sure {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-8);
+    background: var(--panel);
+    font-size: var(--t-14);
+}
+
+.about-sure h3 {
+    margin: 0 0 6px;
+    color: var(--ink);
+    font-size: var(--t-14);
+}
+
+.about-sure ul {
+    display: grid;
+    gap: 4px;
+    padding-left: 18px;
+    list-style: disc;
+}
+
+.about-sure div {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.parted {
+    padding: 12px 14px;
+    border-radius: var(--r-6);
+    background: var(--panel);
+    color: var(--dim);
+    text-align: center;
+}
+
+.who-back {
+    justify-self: end;
+}
+
+.who-back .btn {
+    white-space: nowrap;
+}
+
 .ask p,
 .gear p {
     margin-top: 4px;

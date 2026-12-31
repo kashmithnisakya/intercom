@@ -67,6 +67,8 @@ obj Desk {
 
     def talked -> list[Person];
 
+    def parted(l: Line) -> bool;
+
     def roster -> list[Person];
 
     def find(words: str) -> list[Hit];
@@ -261,4 +263,18 @@ test "who is due back is said soonest first, and only those with a time" {
     d.people["di"] = Person(handle="di", name="Di", state="away");
     assert [p.handle for p in d.due(100.0, 10000.0)] == ["cy", "bob"];
     assert [p.handle for p in d.due(100.0, 300.0)] == ["cy"];
+}
+
+test "someone removed leaves the lists, but not a conversation they were in" {
+    d = a_desk();
+    d.lines["D1"].last_at = 5.0;
+    away = Person(handle="bob", name="Bob", gone=True);
+    assert not d.parted(d.lines["D1"]);
+    assert d.take(Signal(kind="person", sender="bob", person=away), 0.0) == "person";
+    assert d.parted(d.lines["D1"]) and not d.parted(d.lines["L1"]);
+    assert [p.handle for p in d.talked()] == ["bob"];
+    d.lines["D1"].last_at = 0.0;
+    assert d.roster() == [] and d.find("bob") == [];
+    assert d.person("bob").name == "Bob" and d.title(d.lines["D1"]) == "Bob";
+    assert d.take(Signal(kind="removed", sender="amy"), 0.0) == "removed";
 }

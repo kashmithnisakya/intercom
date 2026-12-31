@@ -353,6 +353,7 @@ impl Thread(
     direct = line.kind == "direct";
     peer = desk.person(desk.peer(line));
     away = direct and peer.state != "in" and peer.handle != desk.me;
+    parted = desk.parted(line);
     live = desk.calls.get(line.id);
     typers = desk.typers(line.id, now);
     title = desk.title(line);
@@ -580,18 +581,20 @@ impl Thread(
                         </span>}
                 </button>
                     if live is not None
-                    else <div className="pair">
-                        <button
-                            aria-label={"Call " + title if direct else "Start a call on #" + title}
-                            title={"Call" if direct else "Start call"}
-                            onClick={lambda { call(line.id, False) }}
-                        ><Phone size={17} aria-hidden="true" /></button>
-                        <button
-                            aria-label={"Video call " + title if direct else "Start a video call on #" + title}
-                            title={"Video call" if direct else "Start video call"}
-                            onClick={lambda { call(line.id, True) }}
-                        ><Video size={19} aria-hidden="true" /></button>
-                    </div>}
+                    else None
+                        if parted
+                        else <div className="pair">
+                            <button
+                                aria-label={"Call " + title if direct else "Start a call on #" + title}
+                                title={"Call" if direct else "Start call"}
+                                onClick={lambda { call(line.id, False) }}
+                            ><Phone size={17} aria-hidden="true" /></button>
+                            <button
+                                aria-label={"Video call " + title if direct else "Start a video call on #" + title}
+                                title={"Video call" if direct else "Start video call"}
+                                onClick={lambda { call(line.id, True) }}
+                            ><Video size={19} aria-hidden="true" /></button>
+                        </div>}
             </div>
         </header>
         <div className="talk" ref={box} onScroll={on_scroll} tabIndex={-1}>
@@ -697,26 +700,31 @@ impl Thread(
                 </div>
                     if away
                     else None}
-                <div className="say">
-                    <textarea
-                        ref={field}
-                        value={draft}
-                        rows={1}
-                        maxLength={4000}
-                        aria-label={"Message " + title}
-                        placeholder={"Message " + (title if direct else "#" + title)}
-                        enterKeyHint={"enter" if window.matchMedia("(pointer: coarse)").matches else "send"}
-                        onInput={on_input}
-                        onKeyDown={on_key}
-                    />
-                    <button
-                        className="say-go"
-                        aria-label="Send"
-                        disabled={draft.strip() == ""}
-                        onMouseDown={lambda (e: any) { e.preventDefault(); }}
-                        onClick={submit}
-                    ><SendHorizontal size={18} aria-hidden="true" /></button>
-                </div>
+                {<p
+                    className="parted"
+                >{peer.name} is no longer on the team. You can still read what was said.
+                </p>
+                    if parted
+                    else <div className="say">
+                        <textarea
+                            ref={field}
+                            value={draft}
+                            rows={1}
+                            maxLength={4000}
+                            aria-label={"Message " + title}
+                            placeholder={"Message " + (title if direct else "#" + title)}
+                            enterKeyHint={"enter" if window.matchMedia("(pointer: coarse)").matches else "send"}
+                            onInput={on_input}
+                            onKeyDown={on_key}
+                        />
+                        <button
+                            className="say-go"
+                            aria-label="Send"
+                            disabled={draft.strip() == ""}
+                            onMouseDown={lambda (e: any) { e.preventDefault(); }}
+                            onClick={submit}
+                        ><SendHorizontal size={18} aria-hidden="true" /></button>
+                    </div>}
             </footer>
         </div>
     </section>;

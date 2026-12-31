@@ -20,6 +20,9 @@ impl ring_out(r: Room, c: LiveCall, caller_handle: str) -> int {
 impl call_start(id: str, video: bool = False) -> Call {
     me = current();
     r = room_for(me, id);
+    if parted(r) {
+        raise RemoteRejected(detail="They are no longer on the team.");
+    }
     (c, fresh) = begin_call(id, video, me.handle);
     if fresh {
         post_to(

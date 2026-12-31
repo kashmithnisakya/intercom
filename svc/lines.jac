@@ -15,6 +15,8 @@ def:prot join_line(id: str) -> Line;
 
 def:prot leave_line(id: str) -> bool;
 
+def talk_in(me: Member, id: str) -> Room;
+
 def:prot open_direct(handle: str) -> Line;
 
 def:prot history(id: str, before: int = 0, limit: int = 50) -> list[Entry];

@@ -59,7 +59,11 @@ impl asks_invite -> bool {
 
 impl hello(invite: str = "") -> Hello {
     code = invite_code();
-    if code != "" and member_of(caller()) is None {
+    known = member_of(caller());
+    if known is not None and known.gone_at > 0.0 {
+        raise RemoteRejected(detail=REMOVED);
+    }
+    if code != "" and known is None {
         if not hmac.compare_digest(invite.strip().encode(), code.encode()) {
             raise RemoteRejected(
                 detail="That invite code is not right. Ask your team for theirs."
@@ -113,8 +117,11 @@ impl step_out(
         ends = until;
     }
     stand_in = "";
-    if cover != "" and cover != me.handle and member_of(cover) is not None {
-        stand_in = cover;
+    if cover != "" and cover != me.handle {
+        helper = member_of(cover);
+        if helper is not None and helper.gone_at <= 0.0 {
+            stand_in = cover;
+        }
     }
     if effective(me.state, me.until, now) == "in" {
         me.since = now;
@@ -135,4 +142,76 @@ impl step_in -> Digest {
     out = come_back(me, now);
     announce(me);
     return out;
+}
+
+impl admin_only -> Member {
+    me = current();
+    if not is_admin(me.handle) {
+        raise RemoteRejected(detail="Only an admin can do that.");
+    }
+    return me;
+}
+
+impl remove_person(handle: str) -> Person {
+    me = admin_only();
+    who = member_of(handle);
+    if who is None {
+        raise RemoteRejected(detail="No one here goes by that handle.");
+    }
+    if who.handle == me.handle {
+        raise RemoteRejected(detail="You can’t remove yourself.");
+    }
+    if is_admin(who.handle) {
+        raise RemoteRejected(
+            detail="An admin can’t be removed. Take them out of INTERCOM_ADMINS first."
+        );
+    }
+    if who.gone_at > 0.0 {
+        return person_of(who, False, time.time());
+    }
+    who.gone_at = time.time();
+    who.state = "in";
+    who.note = "";
+    who.until = 0.0;
+    who.cover = "";
+    part_calls(who.handle);
+    left: list[str] = [];
+    for r in rooms_of(who) {
+        if r.kind == "channel" {
+            id = jid(r);
+            left.append(id);
+            unsit(who, r);
+            tell_line(r, Signal(kind="leave", line=id, sender=who.handle));
+        }
+    }
+    who.sat_in = left;
+    for m in everyone() {
+        if m.cover == who.handle {
+            m.cover = "";
+            announce(m);
+        }
+    }
+    bar(who.handle);
+    return announce(who);
+}
+
+impl restore_person(handle: str) -> Person {
+    admin_only();
+    who = member_of(handle);
+    if who is None {
+        raise RemoteRejected(detail="No one here goes by that handle.");
+    }
+    if who.gone_at > 0.0 {
+        who.gone_at = 0.0;
+        for id in who.sat_in {
+            r = room_of(id);
+            if r is not None {
+                sit(who, r);
+                tell_line(r, Signal(kind="join", line=id, sender=who.handle));
+            }
+        }
+        who.sat_in = [];
+        unbar(who.handle);
+    }
+    return announce(who);
 }

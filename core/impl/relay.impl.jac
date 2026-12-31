@@ -49,3 +49,16 @@ impl end_of_call(r: Room, c: LiveCall) {
         }
     }
 }
+
+impl part_calls(who: str) {
+    for line in calls_with(who) {
+        c = quit_call(line, who);
+        r = room_of(line);
+        if c is not None and r is not None {
+            tell_call(r, c);
+            if not c.peers {
+                end_of_call(r, c);
+            }
+        }
+    }
+}

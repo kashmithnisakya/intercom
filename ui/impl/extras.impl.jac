@@ -249,8 +249,22 @@ impl About(
     show_person: Callable[[str], Coroutine[any, any, None]],
     call: Callable[[str, bool], Coroutine[any, any, None]],
     quit_line: Callable[[str], Coroutine[any, any, None]],
+    remove: Callable[[str], Coroutine[any, any, None]],
+    restore: Callable[[str], Coroutine[any, any, None]],
     done: Callable[[], None],
 ) -> JsxElement {
+    has sure: bool = False;
+
+    async def let_go(handle: str) {
+        done();
+        await remove(handle);
+    }
+
+    async def let_in(handle: str) {
+        done();
+        await restore(handle);
+    }
+
     async def ring(video: bool) {
         done();
         await call(line.id, video);
@@ -269,6 +283,8 @@ impl About(
     if line.kind == "direct" {
         who = desk.person(desk.peer(line));
         out = who.state != "in";
+        first = who.name.split(" ")[0];
+        may = desk.myself().admin and who.handle != desk.me and not who.admin;
         return <div className={"about tone-" + lamp_of(who)}>
             <Face
                 who={who}
@@ -277,7 +293,9 @@ impl About(
                 left={left_of(who.since, who.until, now) if out and who.until > 0.0 else -1.0}
             />
             <h2>{who.name}</h2>
-            <p className="about-handle">@{who.handle}</p>
+            <p className="about-handle">@{who.handle}{", admin"
+                    if who.admin
+                    else ""}</p>
             <p className="about-place">
                 {place_of(who)}
                 {(" until " + back_at(who.until, now))
@@ -285,7 +303,7 @@ impl About(
                     else ""}
             </p>
             {<p className="about-note">{who.note}</p> if who.note != "" else None}
-            <div className="about-acts">
+            {<div className="about-acts">
                 <button onClick={done}><MessageCircle
                         size={20}
                         aria-hidden="true"
@@ -299,6 +317,8 @@ impl About(
                         aria-hidden="true"
                     />Video</button>
             </div>
+                if not who.gone
+                else None}
             {<button className="about-row" onClick={lambda { meet(who.cover) }}>
                 <Face who={desk.person(who.cover)} size={30} badge={True} />
                 <span>
@@ -308,6 +328,48 @@ impl About(
                 <UserCheck size={16} aria-hidden="true" />
             </button>
                 if who.cover != ""
+                else None}
+            {<button className="btn about-back" onClick={lambda { let_in(who.handle) }}>
+                Let {first} back in
+            </button>
+                if may and who.gone
+                else None}
+            {<button
+                className="about-leave"
+                onClick={lambda { sure = True; }}
+            ><UserMinus size={15} aria-hidden="true" />
+                Remove from team
+            </button>
+                if may and not who.gone and not sure
+                else None}
+            {<section className="about-sure" role="alert">
+                <h3>Remove {who.name}?</h3>
+                <ul>
+                    <li
+                    >{first} is signed out of Intercom at once, and leaves any call.</li>
+                    <li>Their messages stay.</li>
+                    <li>You can let them back in from the board.</li>
+                    <li>
+                        {"They know the invite code. Change INTERCOM_INVITE to stop "
+                            "them joining under another name."
+                            if desk.invite != ""
+                            else "Sign-up is open, so they could join under another "
+                                "name. Set INTERCOM_INVITE to stop that."}
+                    </li>
+                </ul>
+                <div>
+                    <button
+                        className="btn"
+                        onClick={lambda { sure = False; }}
+                    >Cancel</button>
+                    <button
+                        className="btn btn-stop"
+                        onClick={lambda { let_go(who.handle) }}
+                    >
+                        Remove {first}</button>
+                </div>
+            </section>
+                if may and not who.gone and sure
                 else None}
         </div>;
     }

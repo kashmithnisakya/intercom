@@ -1,5 +1,6 @@
 """The kept graph: members, the lines they sit in, and each line's posts in chapters."""
 
+import os;
 import threading;
 import time;
 import from stdjac { RemoteRejected, caller, jobj }
@@ -16,7 +17,9 @@ node Member {
         note: str = "",
         since: float = 0.0,
         until: float = 0.0,
-        cover: str = "";
+        cover: str = "",
+        gone_at: float = 0.0,
+        sat_in: list[str] = [];
 }
 
 node Room {
@@ -57,6 +60,8 @@ def member_of(who: str) -> Member | None;
 
 def lobby -> Room;
 
+def is_admin(handle: str) -> bool;
+
 def enroll(who: str) -> Member;
 
 def current -> Member;
@@ -76,6 +81,8 @@ def room_for(me: Member, id: str) -> Room;
 def rooms_of(m: Member) -> list[Room];
 
 def members_of(r: Room) -> list[Member];
+
+def parted(r: Room) -> bool;
 
 def seat(m: Member, r: Room) -> Sits | None;
 

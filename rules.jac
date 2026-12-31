@@ -1,7 +1,9 @@
 """The rules of whereabouts: the states a person can be in, when one runs out, and how
 each is said."""
 
-glob STATES: list[str] = ["in", "focus", "lunch", "away", "leave"];
+glob STATES: list[str] = ["in", "focus", "lunch", "away", "leave"],
+     REMOVED: str = "You were removed from this team. Ask an admin if that is a "
+         "mistake.";
 
 def known_state(state: str) -> bool;
 
@@ -36,6 +38,8 @@ def left_of(since: float, until: float, now: float) -> float;
 def jumbo(text: str) -> bool;
 
 def handle_from(name: str) -> str;
+
+def named_in(names: str, handle: str) -> bool;
 
 def handle_ok(handle: str) -> bool;
 
@@ -152,4 +156,10 @@ test "a handle is offered from a name, and checked" {
 test "initials are the first and last names'" {
     assert initials("Maya Chen") == "MC" and initials("ravi") == "R";
     assert initials("Ana de la Cruz") == "AC" and initials("") == "?";
+}
+
+test "an admin is named whole, whatever the case and the gaps" {
+    assert named_in("maya.chen, Priya", "priya") and named_in("maya.chen", "maya.chen");
+    assert not named_in("maya.chen", "maya") and not named_in("", "maya");
+    assert not named_in(" , ", "");
 }

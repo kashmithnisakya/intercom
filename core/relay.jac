@@ -12,3 +12,5 @@ def announce(m: Member) -> Person;
 def tell_call(r: Room, c: LiveCall) -> Call;
 
 def end_of_call(r: Room, c: LiveCall);
+
+def part_calls(who: str);

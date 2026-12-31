@@ -556,6 +556,32 @@ impl page -> JsxPage {
         }
     }
 
+    async def restore(handle: str) {
+        try {
+            p: Person = await restore_person(handle);
+            desk.people[p.handle] = p;
+            bump();
+            said = f"{p.name} can sign in again.";
+        } except RemoteError as e {
+            said = told(e);
+        }
+    }
+
+    async def remove(handle: str) {
+        try {
+            p: Person = await remove_person(handle);
+            desk.people[p.handle] = p;
+            bump();
+            say_with(
+                f"{p.name} was removed from the team.",
+                "Undo",
+                lambda { asyncio.create_task(restore(handle)); },
+            );
+        } except RemoteError as e {
+            said = told(e);
+        }
+    }
+
     async def browse_lines {
         try {
             found = await browse();
@@ -659,6 +685,14 @@ impl page -> JsxPage {
         }
         before = desk.lines[s.line].read if s.line in desk.lines else 0;
         got = desk.take(s, clock());
+        if got == "removed" {
+            turn.current = (turn.current or 0) + 1;
+            stop(mesh);
+            drop_drafts(desk.me);
+            await sign_out();
+            await go_out(REMOVED);
+            return;
+        }
         if got == "rtc" {
             if mesh.line != "" and mesh.line == s.line {
                 await hear(mesh, s.sender, s.payload);
@@ -782,6 +816,9 @@ impl page -> JsxPage {
             asyncio.create_task(follow(mine));
         } except RemoteError as e {
             said = told(e);
+            if e.detail == REMOVED {
+                await sign_out();
+            }
             await ask_invite();
             phase = "out";
         }
@@ -1013,6 +1050,7 @@ impl page -> JsxPage {
                         dial={dial}
                         go_home={go_up}
                         set_status={lambda { open_over("you"); }}
+                        restore={restore}
                     >
                         {<Steps
                             lobby={lobby}
@@ -1116,6 +1154,8 @@ impl page -> JsxPage {
                 show_person={show_person}
                 call={place_call}
                 quit_line={quit_line}
+                remove={remove}
+                restore={restore}
                 done={close_over}
             />
         </Sheet>

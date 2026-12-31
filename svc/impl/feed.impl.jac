@@ -5,6 +5,10 @@ impl listen -> Iterator[Signal] {
         yield Signal(kind="bye", sender=who);
         return;
     }
+    if me.gone_at > 0.0 {
+        yield Signal(kind="removed", sender=who);
+        return;
+    }
     was_on = online(who);
     tap = open_tap(who);
     try {
@@ -15,7 +19,11 @@ impl listen -> Iterator[Signal] {
         opened = time.time();
         while time.time() - opened < FEED_SECONDS {
             try {
-                yield tap.wire.get(timeout=QUIET_SECONDS);
+                sig = tap.wire.get(timeout=QUIET_SECONDS);
+                yield sig;
+                if sig.kind == "removed" {
+                    return;
+                }
             } except queue.Empty {
                 yield Signal(kind="ping");
             }
@@ -32,15 +40,6 @@ impl sweep_gone {
         if m is not None {
             announce(m);
         }
-        for line in calls_with(who) {
-            c = quit_call(line, who);
-            r = room_of(line);
-            if c is not None and r is not None {
-                tell_call(r, c);
-                if not c.peers {
-                    end_of_call(r, c);
-                }
-            }
-        }
+        part_calls(who);
     }
 }
