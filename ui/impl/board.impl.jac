@@ -1,5 +1,7 @@
 impl crowd(desk: Desk, group: str) -> list[Person] {
-    everyone = sorted(desk.people.values(), key=lambda (p: Person) -> str { p.name.lower() });
+    everyone = sorted(
+        desk.people.values(), key=lambda (p: Person) -> str { p.name.lower() }
+    );
     if group == "Available" {
         return [p for p in everyone if lamp_of(p) == "in"];
     }
@@ -76,7 +78,12 @@ impl Track(
                     onClick={lambda { show_person(p.handle) }}
                 >
                     <span className="due-time">{hhmm(p.until)}</span>
-                    <Face who={p} size={40} badge={True} left={left_of(p.since, p.until, now)} />
+                    <Face
+                        who={p}
+                        size={40}
+                        badge={True}
+                        left={left_of(p.since, p.until, now)}
+                    />
                     <span className="due-name">
                         {"You" if p.handle == desk.me else p.name.split(" ")[0]}
                     </span>
@@ -147,12 +154,14 @@ impl Card(
         />
         <div className="card-words">
             <b>{who.name}{<em>You</em> if mine else None}</b>
-            {<p className="card-back">{until_words(who, now)}</p> if out else <p>@{who.handle}</p>}
+            {<p className="card-back">{until_words(who, now)}</p>
+                if out
+                else <p>@{who.handle}</p>}
             {<p className="card-note">{who.note}</p> if who.note != "" else None}
-            {<button className="cover" onClick={lambda { show_person(who.cover) }}><UserCheck
-                    size={13}
-                    aria-hidden="true"
-                />{"You are"
+            {<button
+                className="cover"
+                onClick={lambda { show_person(who.cover) }}
+            ><UserCheck size={13} aria-hidden="true" />{"You are"
                     if who.cover == desk.me
                     else desk.person(who.cover).name.split(" ")[0] + " is"} covering
             </button>

@@ -1,4 +1,5 @@
-"""One line, open: who it is with and where they are, what was said, and the place to say more."""
+"""One line, open: who it is with and where they are, what was said, and the place to
+say more."""
 
 import from js { JsNull }
 import from "lucide-react" {

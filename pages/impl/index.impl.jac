@@ -13,19 +13,19 @@ impl address(to: str) -> str {
 }
 
 impl page -> JsxPage {
-    has phase: str = "boot";
-    has rev: int = 0;
-    has now: float = 0.0;
-    has at: str = "";
-    has over: str = "";
-    has said: str = "";
-    has fresh: int = 0;
-    has linked: bool = True;
-    has found: list[Line] = [];
-    has turn: Ref[int] = Ref(0);
-    has typed: Ref[float] = Ref(0.0);
-    has ticker: Ref[any] = Ref(None);
-    has ears: Ref[any] = Ref(None);
+    has phase: str = "boot",
+        rev: int = 0,
+        now: float = 0.0,
+        at: str = "",
+        over: str = "",
+        said: str = "",
+        fresh: int = 0,
+        linked: bool = True,
+        found: list[Line] = [],
+        turn: Ref[int] = Ref(0),
+        typed: Ref[float] = Ref(0.0),
+        ticker: Ref[any] = Ref(None),
+        ears: Ref[any] = Ref(None);
 
     def clock -> float {
         return now_s() + desk.skew;
@@ -104,7 +104,9 @@ impl page -> JsxPage {
     def go(to: str) {
         over = "";
         if address(to) != address("") + window.location.hash {
-            window.history.pushState({"depth": depth() + 1, "up": at == ""}, "", address(to));
+            window.history.pushState(
+                {"depth": depth() + 1, "up": at == ""}, "", address(to)
+            );
         }
         route();
     }
@@ -453,7 +455,12 @@ impl page -> JsxPage {
             stop(mesh);
             said = "The call dropped while you were disconnected.";
         }
-        if phase == "in" and at != "" and at != "board" and at != "call" and at not in desk.lines {
+        if phase == "in"
+            and at != ""
+            and at != "board"
+            and at != "call"
+            and at not in desk.lines
+        {
             step_back();
         }
         bump();
@@ -695,7 +702,9 @@ impl page -> JsxPage {
                         show_person={show_person}
                         dial={dial}
                         go_home={go_up}
-                    ><Catchup desk={desk} show_line={show_line} dismiss={dismiss} /></Board>}
+                    >
+                        <Catchup desk={desk} show_line={show_line} dismiss={dismiss} />
+                    </Board>}
         </main>
         <Speakers mesh={mesh} />
         {<CallBar

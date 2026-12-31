@@ -1,4 +1,5 @@
-"""The sidebar: the caller and where they are, the way to find anything, the board, their lines and people."""
+"""The sidebar: the caller and where they are, the way to find anything, the board,
+their lines and people."""
 
 import from "lucide-react" { ChevronsUpDown, Hash, MapPin, Plus, Search }
 

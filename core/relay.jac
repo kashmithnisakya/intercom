@@ -1,4 +1,5 @@
-"""What is told to whom: a post to its line, a person's change to everyone, a call to its line."""
+"""What is told to whom: a post to its line, a person's change to everyone, a call to
+its line."""
 
 import time;
 

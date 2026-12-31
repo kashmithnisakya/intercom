@@ -12,13 +12,13 @@ Notes for a coding agent (or a person) changing this repository. The README says
 ## Commands
 
 ```sh
-neojac --version             # neojac updates itself on a build or install: check before blaming a change
-neojac install               # the vendored store plugin and the page's npm packages
-neojac check intercom        # the server (space: api)
-neojac check --space site    # the page (space: site)
-neojac test                  # rules.jac and desk.jac
-neojac fmt --fix .           # format, and move bodies into impl/
-neojac run intercom          # build and serve; needs DATABASE_URL (see README)
+exojac --version             # unless installed with --version, exojac updates itself: check before blaming a change
+exojac install               # the store plugin and the page's npm packages
+exojac check intercom        # the server (space: api)
+exojac check --space site    # the page (space: site)
+exojac test                  # rules.jac and desk.jac
+exojac fmt --fix .           # format, and move bodies into impl/
+exojac run intercom          # build and serve; needs DATABASE_URL (see README)
 ```
 
 Run all four of `fmt --fix`, both checks and `test` before a commit. A change to the page also needs a run in a real browser (see [Testing](#testing)): the checker does not catch everything, for example an attribute read on a value that may be `None`.
@@ -32,20 +32,20 @@ Run all four of `fmt --fix`, both checks and `test` before a commit. A change to
 | `core/` | The kept graph (`book`), the in-memory hub of listeners and live calls (`hub`), posting and signalling (`relay`) |
 | `svc/` | The endpoints a page calls: `people`, `lines`, `calls`, `feed` |
 | `pages/index.jac` | The one page: state, the feed loop, every action |
-| `ui/` | The parts the page is drawn with. `bits` holds what every view shares (faces, state icons, error words), `sheet` everything that opens over the page, `mesh` the call wiring. Icons come from `lucide-react` |
+| `ui/` | The parts the page is drawn with, in two layers of `archwire.jac`: `parts` (what every view shares) and `views` (a region of the page each). `bits` holds what every view shares (faces, state icons, error words), `sheet` everything that opens over the page, `mesh` the call wiring. Icons come from `lucide-react` |
 | `styles/site.css` | All the styling. Colours are variables at the top, for light and for dark. A `tone-<state>` class sets a whereabouts colour for what is inside it |
-| `vendor/pgstore/` | The PostgreSQL store plugin, copied in. See below |
 
 A module `x.jac` has its bodies in `impl/x.impl.jac` beside it.
 
 ## Rules of the language that bite
 
 - Every module opens with a docstring whose first paragraph is at most 120 characters. No comments and no other docstrings: `fmt --fix` deletes them.
-- The top level of a module is declarations only. Write bodies inline if you like; `neojac fmt --fix .` moves them to the `impl/` annex.
+- The top level of a module is declarations only. Write bodies inline if you like; `exojac fmt --fix .` moves them to the `impl/` annex.
+- A level of `graph layers` holds ten boxes at most (E2380). A new `ui` module goes in `parts` or `views`, and a wire into a nested layer needs an edge rule at each level it crosses.
 - **Project modules never import each other.** A dependency is a wire in `archwire.jac`: `a ++> b { Name }`. A wired name that is not used is an error, and so is an edge rule that admits no wire. Names from packages (`stdjac`, `@jac/runtime`, `js`, Python's standard library on the server) are imported normally.
 - Reserved words cannot be names, even as locals or parameters: `by`, `here`, `entry`, `exit`, `root`, `default`, `flow`, `wait`, `skip`, `report`, `visit`, `test`, `from`, `type`, `set`, `any`, `init`, `edge`. After a `.` they are fine (`desc.type`).
 - A local has one type. Lambdas are typed and braced. Tuple unpacking needs parentheses.
-- `neojac docs <word>` and `neojac skills <name>` print the toolchain's own documentation. Use them before guessing.
+- `exojac docs <word>` and `exojac skills <name>` print the toolchain's own documentation. Use them before guessing.
 
 ## Server rules
 
@@ -81,12 +81,12 @@ This shape was arrived at by tracing failures in Chrome. Keep these invariants:
 ## Testing
 
 - Unit tests live in `rules.jac` and `desk.jac`. Add a test with any change to either.
-- For the page, run the app against the compose database and drive it with `neojac browse`, one `--session` per person. Read `errors` and `console` after each step.
-- Plain headless Chrome has no microphone or camera, so calls fall back to listening only. To test real media, open the sessions with `--chrome <wrapper>`, where the wrapper runs neojac's `chrome-headless-shell` with `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
+- For the page, run the app against the compose database and drive it with `exojac browse`, one `--session` per person. Read `errors` and `console` after each step.
+- Plain headless Chrome has no microphone or camera, so calls fall back to listening only. To test real media, open the sessions with `--chrome <wrapper>`, where the wrapper runs exojac's `chrome-headless-shell` with `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`.
 - Test calls with three people, not two. The failures found so far only showed with three.
 - Use the compose database on `127.0.0.1:54329` for tests, and nothing else on the machine. `docker compose down -v` resets it.
 - Stop what you start: the server, the browser sessions, the database container.
 
-## The vendored plugin
+## The store plugin
 
-`vendor/pgstore/` is a copy of someone else's work. `vendor/pgstore/VENDORED.md` records where it came from and exactly what differs. Do not change its code. If a file there must change, add the change to that record in the same commit.
+pgstore comes from [MusabMahmoodh/neojac-postgres](https://github.com/MusabMahmoodh/neojac-postgres), pinned by commit in `jac.toml` (`508ebd0`, release 0.4.0). `exojac install` puts it in `eco/jac/pgstore/`, which git ignores: do not edit it there. `[fmt]` and `[test]` leave `eco/` out, because the same repository holds plugins Intercom does not use, and `pgschedule` does not build on exojac.

@@ -1,4 +1,5 @@
-"""The lines people talk on: opening and joining them, what was said, and what each has read."""
+"""The lines people talk on: opening and joining them, what was said, and what each has
+read."""
 
 import from stdjac { RemoteRejected }
 

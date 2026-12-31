@@ -8,14 +8,20 @@ impl Rings(
     }
     return <div className="rings">
         {[
-            <article key={c.line} className="ring" role="alertdialog" aria-label="Incoming call">
+            <article
+                key={c.line}
+                className="ring"
+                role="alertdialog"
+                aria-label="Incoming call"
+            >
                 <Face who={desk.person(c.starter)} size={48} />
                 <div>
                     <b>{desk.person(c.starter).name}</b>
                     <small>
                         {"Video call" if c.video else "Call"}
                         {f" on #{desk.lines[c.line].name}"
-                            if c.line in desk.lines and desk.lines[c.line].kind == "channel"
+                            if c.line in desk.lines
+                                and desk.lines[c.line].kind == "channel"
                             else ""}
                     </small>
                 </div>
@@ -44,13 +50,18 @@ impl Rings(
 }
 
 impl Catchup(
-    desk: Desk, show_line: Callable[[str], Coroutine[any, any, None]], dismiss: Callable[[], None]
+    desk: Desk,
+    show_line: Callable[[str], Coroutine[any, any, None]],
+    dismiss: Callable[[], None],
 ) -> JsxElement | None {
     d = desk.digest;
     if d is None {
         return None;
     }
-    return <section className={"catchup tone-" + d.state} aria-label="While you were out">
+    return <section
+        className={"catchup tone-" + d.state}
+        aria-label="While you were out"
+    >
         <header>
             <span className="catchup-icon"><Place lamp={d.state} size={20} /></span>
             <div>
@@ -59,9 +70,12 @@ impl Catchup(
                         d.until - d.since
                     )}. Nothing rang; this waited for you.</p>
             </div>
-            <button className="round" aria-label="Dismiss" title="Dismiss" onClick={dismiss}>
-                <X size={16} aria-hidden="true" />
-            </button>
+            <button
+                className="round"
+                aria-label="Dismiss"
+                title="Dismiss"
+                onClick={dismiss}
+            ><X size={16} aria-hidden="true" /></button>
         </header>
         <ul>
             {[
@@ -73,7 +87,11 @@ impl Catchup(
                                 <Hash size={18} aria-hidden="true" />
                             </span>}
                         <span className="catchup-words">
-                            <b>{desk.person(m.name).name if m.kind == "direct" else m.name}</b>
+                            <b>
+                                {desk.person(m.name).name
+                                    if m.kind == "direct"
+                                    else m.name}
+                            </b>
                             {<small>
                                 {(desk.person(m.last.author).name.split(" ")[0] + ": ")
                                     if m.kind != "direct"
@@ -107,9 +125,9 @@ impl LineBook(
     open_new: Callable[[str, str], Coroutine[any, any, None]],
     done: Callable[[], None],
 ) -> JsxElement {
-    has name: str = "";
-    has topic: str = "";
-    has making: bool = False;
+    has name: str = "",
+        topic: str = "",
+        making: bool = False;
 
     slug = line_slug(name);
     taken = slug in [l.name for l in found];
@@ -182,7 +200,8 @@ impl LineBook(
                     <span className="book-words">
                         <b>{l.name}</b>
                         <small>
-                            {f"{len(l.members)} {'person' if len(l.members) == 1 else 'people'}"}
+                            {f"{len(l.members)} "
+                                f"{'person' if len(l.members) == 1 else 'people'}"}
                             {f". {l.topic}" if l.topic != "" else ""}
                         </small>
                     </span>
@@ -235,7 +254,9 @@ impl About(
             <p className="about-handle">@{who.handle}</p>
             <p className="about-place">
                 {place_of(who)}
-                {(" until " + back_at(who.until, now)) if out and who.until > 0.0 else ""}
+                {(" until " + back_at(who.until, now))
+                    if out and who.until > 0.0
+                    else ""}
             </p>
             {<p className="about-note">{who.note}</p> if who.note != "" else None}
             <div className="about-acts">
@@ -266,7 +287,9 @@ impl About(
     }
     crowd = sorted(
         [desk.person(h) for h in line.members],
-        key=lambda (p: Person) -> str { ("0" if lamp_of(p) == "in" else "1") + p.name.lower() },
+        key=lambda (p: Person) -> str {
+            ("0" if lamp_of(p) == "in" else "1") + p.name.lower()
+        },
     );
     return <div className="about">
         <span className="hash hash-big"><Hash size={36} aria-hidden="true" /></span>
@@ -290,7 +313,10 @@ impl About(
                 for p in crowd
             ]}
         </div>
-        {<button className="about-leave" onClick={quit}><LogOut size={15} aria-hidden="true" />
+        {<button className="about-leave" onClick={quit}><LogOut
+                size={15}
+                aria-hidden="true"
+            />
             Leave this line
         </button>
             if line.name != "lobby"
@@ -311,7 +337,9 @@ impl Toast(said: str, clear: Callable[[], None]) -> JsxElement | None {
     return <div className="toasts" role="status">
         {<p key={said} className="toast">
             <span>{said}</span>
-            <button aria-label="Dismiss" onClick={clear}><X size={14} aria-hidden="true" /></button>
+            <button aria-label="Dismiss" onClick={clear}>
+                <X size={14} aria-hidden="true" />
+            </button>
         </p>
             if said != ""
             else None}
@@ -323,7 +351,11 @@ impl Ghost(
     rejoin: Callable[[], Coroutine[any, any, None]],
     drop_it: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement {
-    return <div className="callbar callbar-ghost" role="region" aria-label="Call open elsewhere">
+    return <div
+        className="callbar callbar-ghost"
+        role="region"
+        aria-label="Call open elsewhere"
+    >
         <span><b>{title}</b><small>You’re still in this call</small></span>
         <button className="btn btn-small btn-go" onClick={rejoin}>Rejoin here</button>
         <button className="btn btn-small" onClick={drop_it}>Leave</button>

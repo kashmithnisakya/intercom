@@ -40,7 +40,11 @@ impl Voice(sound: any) -> JsxElement {
 
     can with [sound] entry {
         el = speaker.current;
-        if el is not None and el is not JsNull and sound is not None and sound is not JsNull {
+        if el is not None
+            and el is not JsNull
+            and sound is not None
+            and sound is not JsNull
+        {
             if el.srcObject is not sound {
                 el.srcObject = sound;
             }
@@ -83,8 +87,8 @@ impl alone_words(desk: Desk, line: Line) -> str {
     }
     other = desk.person(desk.peer(line));
     if other.state != "in" {
-        return f"{other.name.split(' ')[0]} is {state_label(other.state).lower()}, so this didn’t "
-            f"ring. "
+        return f"{other.name.split(' ')[0]} is {state_label(other.state).lower()}, so "
+            f"this didn’t ring. "
             "They’ll see the missed call when they’re back.";
     }
     if not other.online {
@@ -102,9 +106,9 @@ impl Stage(
     cam: Callable[[], Coroutine[any, any, None]],
     shrink: Callable[[], Coroutine[any, any, None]],
 ) -> JsxElement {
-    has at: float = now_s();
-    has talking: str = "";
-    has beat: Ref[any] = Ref(None);
+    has at: float = now_s(),
+        talking: str = "",
+        beat: Ref[any] = Ref(None);
 
     live = desk.calls.get(line.id);
     peers = [p for p in live.peers if p != desk.me] if live is not None else [];
@@ -113,7 +117,11 @@ impl Stage(
 
     def listen_in {
         at = now_s();
-        now_loud = " ".join([p for p in list(mesh.links.keys()) if loud(mesh, p) > 0.02]);
+        now_loud = " ".join([
+            p
+            for p in list(mesh.links.keys())
+            if loud(mesh, p) > 0.02
+        ]);
         if now_loud != talking {
             talking = now_loud;
         }
@@ -136,9 +144,12 @@ impl Stage(
         aria-label="Call"
     >
         <header className="stage-top">
-            <button className="glassy" aria-label="Minimize call" title="Minimize" onClick={shrink}>
-                <Minimize2 size={17} aria-hidden="true" />
-            </button>
+            <button
+                className="glassy"
+                aria-label="Minimize call"
+                title="Minimize"
+                onClick={shrink}
+            ><Minimize2 size={17} aria-hidden="true" /></button>
             <div>
                 <h1>{desk.title(line) if direct else "#" + line.name}</h1>
                 <p>
@@ -198,7 +209,9 @@ impl Stage(
                     video={mesh.cam}
                     muted={not mesh.mic}
                 />
-                {<p className="tiles-alone">{alone_words(desk, line)}</p> if not peers else None}
+                {<p className="tiles-alone">{alone_words(desk, line)}</p>
+                    if not peers
+                    else None}
             </div>}
         <footer className="stage-foot">
             {<p className="stage-said" role="status">{mesh.problem}</p>
@@ -250,8 +263,8 @@ impl CallBar(
     mic: Callable[[], None],
     grow: Callable[[], None],
 ) -> JsxElement {
-    has at: float = now_s();
-    has beat: Ref[any] = Ref(None);
+    has at: float = now_s(),
+        beat: Ref[any] = Ref(None);
 
     can with entry {
         beat.current = setInterval(lambda { at = now_s(); }, 1000);

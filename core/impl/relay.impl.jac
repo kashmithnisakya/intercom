@@ -16,7 +16,10 @@ impl post_to(r: Room, author: str, text: str, kind: str = "text") -> Entry {
     }
     for m in members_of(r) {
         quiet = m.handle != author and not reachable(m.state, m.until, now);
-        push(m.handle, Signal(kind="post", line=made.line, sender=author, quiet=quiet, post=made));
+        push(
+            m.handle,
+            Signal(kind="post", line=made.line, sender=author, quiet=quiet, post=made),
+        );
     }
     return made;
 }
@@ -35,7 +38,9 @@ impl tell_call(r: Room, c: LiveCall) -> Call {
 
 impl end_of_call(r: Room, c: LiveCall) {
     took = time.time() - c.started;
-    length = "less than a minute" if took < 60.0 else f"{int((took + 30.0) // 60.0)} min";
+    length = "less than a minute"
+        if took < 60.0
+        else f"{int((took + 30.0) // 60.0)} min";
     made = post_to(r, c.starter, f"The call lasted {length}.", "callend");
     for m in members_of(r) {
         mine = seat(m, r);

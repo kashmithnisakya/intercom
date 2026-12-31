@@ -39,7 +39,9 @@ impl current -> Member {
     who = caller();
     known = member_of(who) if who != "" else None;
     if known is None {
-        raise RemoteRejected(detail="Say hello first: this caller is not on the line yet.");
+        raise RemoteRejected(
+            detail="Say hello first: this caller is not on the line yet."
+        );
     }
     return known;
 }
@@ -64,7 +66,12 @@ impl open_channel(slug: str, topic: str, maker: str) -> Room {
             return known;
         }
         return root.shared ++> Room(
-            name=slug, kind="channel", topic=topic, key=slug, made_by=maker, made_at=time.time()
+            name=slug,
+            kind="channel",
+            topic=topic,
+            key=slug,
+            made_by=maker,
+            made_at=time.time(),
         );
     }
 }
@@ -140,7 +147,9 @@ impl add_post(r: Room, author: str, text: str, kind: str = "text") -> Post {
         found = [r ->:Has:->][?index == at_index];
         chapter = found[0] if found else r +>:Has:+> Chapter(index=at_index);
         chapter.count += 1;
-        return chapter +>:Holds:+> Post(seq=r.total, author=author, text=text, at=now, kind=kind);
+        return chapter +>:Holds:+> Post(
+            seq=r.total, author=author, text=text, at=now, kind=kind
+        );
     }
 }
 
@@ -164,7 +173,9 @@ impl posts_between(r: Room, low: int, high: int) -> list[Post] {
 }
 
 impl entry_of(p: Post, line: str) -> Entry {
-    return Entry(seq=p.seq, line=line, author=p.author, text=p.text, at=p.at, kind=p.kind);
+    return Entry(
+        seq=p.seq, line=line, author=p.author, text=p.text, at=p.at, kind=p.kind
+    );
 }
 
 impl person_of(m: Member, online: bool, now: float) -> Person {

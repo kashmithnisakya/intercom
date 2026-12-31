@@ -1,4 +1,5 @@
-"""The page's clock: the moment, and times said the way the reader's own locale says them."""
+"""The page's clock: the moment, and times said the way the reader's own locale says
+them."""
 
 def now_s -> float;
 

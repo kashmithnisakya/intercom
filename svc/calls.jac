@@ -1,4 +1,5 @@
-"""Calls on a line: starting or joining one, leaving it, and passing peers' connection notes between them."""
+"""Calls on a line: starting or joining one, leaving it, and passing peers' connection
+notes between them."""
 
 import time;
 

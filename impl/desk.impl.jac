@@ -91,7 +91,11 @@ impl Desk.earliest(line: str) -> int {
 }
 
 impl Desk.typers(line: str, now: float) -> list[str] {
-    return [h for (h, at) in self.typing.get(line, {}).items() if now - at < 4.0 and h != self.me];
+    return [
+        h
+        for (h, at) in self.typing.get(line, {}).items()
+        if now - at < 4.0 and h != self.me
+    ];
 }
 
 impl Desk.in_call -> str {
@@ -184,7 +188,9 @@ impl Desk.take(sig: Signal, now: float) -> str {
         return self.take_call(sig.call);
     }
     if sig.kind == "ring" and sig.call is not None {
-        if self.me not in sig.call.peers and not [r for r in self.rings if r.line == sig.line] {
+        if self.me not in sig.call.peers
+            and not [r for r in self.rings if r.line == sig.line]
+        {
             self.rings = self.rings + [sig.call];
         }
         return "ring";
@@ -246,7 +252,11 @@ impl Desk.roster -> list[Person] {
         }
     }
     known = {p.handle for p in talked};
-    rest = [p for p in self.people.values() if p.handle != self.me and p.handle not in known];
+    rest = [
+        p
+        for p in self.people.values()
+        if p.handle != self.me and p.handle not in known
+    ];
     rest.sort(
         key=lambda (p: Person) -> str {
             ("0" if p.online and p.state == "in" else "1" if p.state != "in" else "2")
@@ -301,7 +311,14 @@ impl a_desk -> Desk {
             people=[Person(handle="amy", name="Amy"), Person(handle="bob", name="Bob")],
             lines=[
                 Line(id="L1", name="lobby", members=["amy", "bob"], total=3, read=1),
-                Line(id="D1", name="", kind="direct", members=["amy", "bob"], total=0, read=0),
+                Line(
+                    id="D1",
+                    name="",
+                    kind="direct",
+                    members=["amy", "bob"],
+                    total=0,
+                    read=0,
+                ),
             ],
             now=1000.0,
         ),

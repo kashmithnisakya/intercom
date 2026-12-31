@@ -5,7 +5,25 @@ graph layers {
     layer server { core.* | svc.*; }
 
     """The page: its entry, the one route, and the parts it is drawn with."""
-    layer screen { web | pages.* | ui.*; }
+    layer screen {
+        web | pages.index | ui.mesh;
+
+        """What every view is drawn with: faces and icons, times, sounds and the
+        sheet."""
+        layer parts { ui.bits | ui.chime | ui.clock | ui.sheet; }
+
+        """What a person sees and works in: one module for each region of the page."""
+        layer views {
+            ui.board
+                | ui.extras
+                | ui.find
+                | ui.gate
+                | ui.peg
+                | ui.rail
+                | ui.stage
+                | ui.thread;
+        }
+    }
 }
 
 graph spaces {
@@ -19,6 +37,10 @@ graph import {
     edge Shared: model | rules --> server;
     edge Shown: model | rules | desk --> screen;
     edge Called: server --> screen;
+    edge Based: model | rules --> parts;
+    edge Filled: model | rules | desk --> views;
+    edge Drawn: parts | ui.mesh --> views;
+    edge Placed: parts | views --> pages.index;
 
     model ++> core.book { Entry, Line, Person }
     rules ++> core.book { direct_key, effective, hue_of }
@@ -85,7 +107,14 @@ graph import {
 
     model ++> svc.feed { Signal }
     core.book ++> svc.feed { member_of, room_of }
-    core.hub ++> svc.feed { calls_with, close_tap, lost_since, online, open_tap, quit_call }
+    core.hub ++> svc.feed {
+        calls_with,
+        close_tap,
+        lost_since,
+        online,
+        open_tap,
+        quit_call,
+    }
     core.relay ++> svc.feed { announce, end_of_call, tell_call }
 
     model ++> desk { Call, Digest, Entry, Hello, Line, Person, Signal }
@@ -121,7 +150,17 @@ graph import {
     ui.extras ++> pages.index { About, Catchup, Ghost, LineBook, Rings, Toast }
     ui.clock ++> pages.index { now_s }
     ui.chime ++> pages.index { blip, ring_while }
-    ui.mesh ++> pages.index { Mesh, camera_off, camera_on, claim, hear, set_mic, start, stop, sync }
+    ui.mesh ++> pages.index {
+        Mesh,
+        camera_off,
+        camera_on,
+        claim,
+        hear,
+        set_mic,
+        start,
+        stop,
+        sync,
+    }
     svc.calls ++> ui.mesh { call_signal }
     model ++> ui.bits { Person }
     rules ++> ui.bits { back_in, initials, state_label }

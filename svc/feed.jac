@@ -1,4 +1,5 @@
-"""The feed each page listens to: its signals as they come, and the sweep for those who dropped away."""
+"""The feed each page listens to: its signals as they come, and the sweep for those who
+dropped away."""
 
 import queue;
 import time;

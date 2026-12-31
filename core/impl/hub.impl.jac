@@ -59,7 +59,11 @@ impl begin_call(line: str, video: bool, starter: str) -> tuple[LiveCall, bool] {
             return (had, False);
         }
         made = LiveCall(
-            line=line, video=video, started=time.time(), starter=starter, peers=[starter]
+            line=line,
+            video=video,
+            started=time.time(),
+            starter=starter,
+            peers=[starter],
         );
         live[line] = made;
         return (made, True);

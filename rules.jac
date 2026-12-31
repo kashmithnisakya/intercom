@@ -1,4 +1,5 @@
-"""The rules of whereabouts: the states a person can be in, when one runs out, and how each is said."""
+"""The rules of whereabouts: the states a person can be in, when one runs out, and how
+each is said."""
 
 glob STATES: list[str] = ["in", "focus", "lunch", "away", "leave"];
 
@@ -80,7 +81,8 @@ test "keys, hues and slugs are stable" {
     assert direct_key("amy", "bo") == "amy|bo";
     assert hue_of("amy") == hue_of("amy");
     assert 0 <= hue_of("someone.else") < 360;
-    assert len({hue_of(h) for h in ["maya", "ravi", "lena", "ines", "omar", "priya"]}) == 6;
+    assert len({hue_of(h) for h in ["maya", "ravi", "lena", "ines", "omar", "priya"]})
+        == 6;
     assert line_slug("  Design Review!! ") == "design-review";
     assert line_slug("--ops__team--") == "ops-team";
 }
@@ -102,7 +104,9 @@ test "marks on a track are spread so none covers another" {
 test "a message of a few emoji is shown large, and words are not" {
     assert jumbo("\U0001F389") and jumbo(" \U0001F44D\U0001F3FD ");
     assert not jumbo("ok") and not jumbo("\U0001F389 done") and not jumbo("");
-    assert not jumbo("\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389");
+    assert not jumbo(
+        "\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389\U0001F389"
+    );
 }
 
 test "a handle is offered from a name, and checked" {

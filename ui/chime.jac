@@ -1,4 +1,5 @@
-"""The sounds the page makes: a ring while someone is calling, and a soft note for what is meant for you."""
+"""The sounds the page makes: a ring while someone is calling, and a soft note for what
+is meant for you."""
 
 obj Chime {
     has ctx: any = None,
